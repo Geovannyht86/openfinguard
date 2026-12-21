@@ -99,7 +99,12 @@ def currency_exponent(currency: str, overrides: dict[str, int] | None = None) ->
 
 
 def decimal_places(amount: Decimal) -> int:
-    """Significant decimal places of ``amount`` (trailing zeros ignored)."""
+    """Significant decimal places of ``amount`` (trailing zeros ignored).
+
+    Read from the decimal representation (sign, digits, exponent): no
+    arithmetic, no rounding and no context, so any finite value works,
+    whatever its size or the current decimal context.
+    """
     parts = amount.as_tuple()
     exponent = parts.exponent
     if not isinstance(exponent, int):

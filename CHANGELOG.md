@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed (OFG-002)
+
+- **Fail-closed truncation.** A rule that reaches `max_findings_per_rule` now
+  makes the audit incomplete: `AuditReport.complete` is `False`, the status is
+  `incomplete` and the CLI exits 3 at every `--fail-on` threshold. Before, a
+  truncated audit could report `pass` (exit 0) while unseen findings existed.
+- Report schema is now `openfinguard.report/v2`: adds `complete` and
+  `incomplete_reasons` (`rule_error`, `findings_truncated`).
+
+### Fixed (OFG-002)
+
+- `money.decimal_places()` counts decimals from the decimal representation
+  (sign, digits, exponent) without arithmetic or any context. It no longer raises
+  `decimal.Inexact` for valid amounts with more than 80 significant digits (e.g.
+  the widest `parse_amount` input, 60 + 30 digits), which used to crash `LG005`.
+
 ## [0.1.0] - not yet released (candidate prepared 2026-12-21, pending review)
 
 ### Added

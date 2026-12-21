@@ -1,4 +1,15 @@
-from decimal import Decimal
+from decimal import (
+    Clamped,
+    Context,
+    Decimal,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+    Rounded,
+    Subnormal,
+    Underflow,
+    localcontext,
+)
 
 import pytest
 from hypothesis import given
@@ -224,3 +235,77 @@ def test_decimal_places_beyond_exact_arithmetic_context():
     assert decimal_places(Decimal("9" * 90 + ".12300")) == 3
     assert decimal_places(Decimal("0E-1000000")) == 0
     assert decimal_places(Decimal("1E-1000000")) == 1000000
+
+
+# OFG-002-02: decimal_places reads the decimal representation; no context, no rounding.
+
+_HOSTILE = Context(
+    prec=1,
+    Emin=-1,
+    Emax=1,
+    traps=[Inexact, Rounded, Overflow, Underflow, Clamped, InvalidOperation, Subnormal],
+)
+
+
+@pytest.mark.parametrize(
+    ("raw", "places"),
+    [
+        ("1.2300", 2),  # trailing zeros
+        ("100", 0),
+        ("1E+5", 0),  # positive exponent
+        ("10.00", 0),
+        ("-0", 0),  # negative zero
+        ("-0.000", 0),
+        ("-0E-8", 0),
+        ("-0E+8", 0),
+        ("-12.340", 2),
+        ("0.000000001", 9),
+        ("9" * 81 + ".5", 1),  # coefficient above the 80-digit exact context
+        ("1" * 60 + "." + "1" * 30, 30),  # widest string parse_amount accepts
+        ("-" + "9" * 200 + "." + "0" * 199 + "1", 200),
+        ("1" + "0" * 500 + "E-500", 0),  # 501-digit coefficient that is an integer
+    ],
+)
+def test_decimal_places_exact_under_hostile_global_context(raw, places):
+    with localcontext(_HOSTILE):
+        assert decimal_places(Decimal(raw)) == places
+
+
+@pytest.mark.parametrize(
+    ("sign", "digits", "exponent", "places"),
+    [
+        (0, (1,), -999_999_999_999_999_999, 999_999_999_999_999_999),  # smallest exponent
+        (0, (1,), -1_999_999_999_999_999_997, 1_999_999_999_999_999_997),  # Etiny
+        (1, (0,), -999_999_999_999_999_999, 0),
+        (0, (1, 0, 0), 999_999_999_999_999_997, 0),  # largest adjusted exponent
+        (0, (5,) + (0,) * 100, -101, 1),
+    ],
+)
+def test_decimal_places_extreme_exponents(sign, digits, exponent, places):
+    value = Decimal((sign, digits, exponent))  # built outside the hostile context
+    with localcontext(_HOSTILE):
+        assert decimal_places(value) == places
+
+
+def test_exceeds_precision_with_large_coefficient_does_not_raise():
+    with localcontext(_HOSTILE):
+        assert exceeds_precision(Decimal("9" * 85 + ".125"), 2)
+        assert not exceeds_precision(Decimal("9" * 85 + ".120"), 2)
+
+
+def test_decimal_places_does_not_touch_global_context():
+    with localcontext(_HOSTILE) as ctx:
+        decimal_places(Decimal("9" * 90 + ".123"))
+        assert not any(ctx.flags.values())
+
+
+@given(
+    st.integers(min_value=-(10**120), max_value=10**120),
+    st.integers(min_value=-400, max_value=400),
+)
+def test_decimal_places_matches_string_oracle(coefficient, exponent):
+    value = Decimal(coefficient).scaleb(exponent, Context(prec=1000))
+    text = format(value, "f")
+    fraction = text.partition(".")[2].rstrip("0")
+    with localcontext(_HOSTILE):
+        assert decimal_places(value) == len(fraction)

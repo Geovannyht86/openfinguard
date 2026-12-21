@@ -7,19 +7,21 @@
 | 0 | audit complete, no finding at or above `--fail-on` |
 | 1 | audit complete, findings at or above `--fail-on` (`validate`: invalid records found) |
 | 2 | usage error, unreadable input or invalid configuration |
-| 3 | audit incomplete (a rule raised an exception, the database failed) |
+| 3 | audit incomplete: a rule raised an exception, a rule hit `--max-findings-per-rule`, or the database failed |
 
 `--fail-on` accepts `info`, `low` (default), `medium`, `high`, `critical`.
 `openfinguard demo` exits 0 when its self-check passes and 3 when it does not.
 
-## JSON report (`openfinguard.report/v1`)
+## JSON report (`openfinguard.report/v2`)
 
 ```json
 {
-  "schema": "openfinguard.report/v1",
+  "schema": "openfinguard.report/v2",
   "tool": {"name": "openfinguard", "version": "0.1.0"},
   "generated_at": "2026-12-21T12:00:00+00:00",
   "status": "fail",
+  "complete": true,
+  "incomplete_reasons": [],
   "fail_on": "low",
   "dataset": {"source": "file:books.json", "sha256": "...", "records": 24},
   "summary": {
@@ -46,7 +48,14 @@
 }
 ```
 
-* `status` is `pass`, `fail` or `incomplete`.
+* `status` is `pass`, `fail` or `incomplete`. It is `incomplete` (exit 3)
+  whenever `complete` is `false`, whatever `fail_on` is: an incomplete audit is
+  never a pass and never a plain fail.
+* `complete` is `false` when `incomplete_reasons` is not empty. Reasons:
+  `rule_error` (a rule raised; see `errors`) and `findings_truncated` (a rule
+  hit `--max-findings-per-rule`; see `summary.truncated_rules`). Both can appear.
+* Changes from `v1`: `complete` and `incomplete_reasons` were added, and a
+  truncated audit now has status `incomplete` instead of `pass`/`fail`.
 * `dataset.sha256` is computed over a canonical serialisation of the parsed
   data, so two reports with the same hash audited the same records.
 * `fingerprint` is the first 16 hex characters of SHA-256 over rule id, subject
@@ -56,4 +65,6 @@
   report) reproducible byte for byte.
 
 A rule's `status` is `passed`, `failed`, `not_applicable` (the dataset has no
-data for it, e.g. no `loans` table) or `error`.
+data for it, e.g. no `loans` table) or `error`. A rule with `truncated: true`
+reported only the first `findings` problems it found and makes the whole audit
+incomplete.

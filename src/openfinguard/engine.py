@@ -1,8 +1,11 @@
 """The validation engine: runs rules over a dataset and collects a report.
 
 The engine never writes to the inspected data. Rule failures (exceptions) are
-captured as :class:`RuleError` and mark the audit as *incomplete*; an
-incomplete audit must never be read as a clean one.
+captured as :class:`RuleError` and mark the audit as *incomplete*. A rule
+that reaches ``Limits.max_findings_per_rule`` also makes the audit incomplete
+(fail-closed): findings past the limit were never seen, so neither "pass" nor
+"fail at this threshold" can be stated. An incomplete audit must never be read
+as a clean one.
 """
 
 from __future__ import annotations
@@ -131,11 +134,22 @@ class AuditReport:
 
     @property
     def complete(self) -> bool:
-        return not self.errors
+        """True only if every rule ran to the end and reported every finding."""
+        return not self.incomplete_reasons
 
     @property
     def truncated(self) -> bool:
         return any(run.truncated for run in self.runs)
+
+    @property
+    def incomplete_reasons(self) -> tuple[str, ...]:
+        """Why the audit is incomplete: ``rule_error`` and/or ``findings_truncated``."""
+        reasons = []
+        if self.errors:
+            reasons.append("rule_error")
+        if self.truncated:
+            reasons.append("findings_truncated")
+        return tuple(reasons)
 
     def counts(self) -> dict[str, int]:
         counter = Counter(f.severity.label for f in self.findings)

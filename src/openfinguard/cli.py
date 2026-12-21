@@ -2,12 +2,12 @@
 
 Exit codes (stable, for CI/CD):
 
-====  ==========================================================
+====  ===========================================================================
 0     audit complete, no finding at or above ``--fail-on``
 1     audit complete, findings at or above ``--fail-on``
 2     usage error or unreadable input / configuration
-3     audit incomplete: a rule crashed or the database failed
-====  ==========================================================
+3     audit incomplete: a rule crashed or hit its finding limit, or the DB failed
+====  ===========================================================================
 """
 
 from __future__ import annotations
@@ -46,7 +46,8 @@ def _parser() -> argparse.ArgumentParser:
         prog="openfinguard",
         description=(
             "Verify the financial, accounting and transactional integrity of data. "
-            "Exit codes: 0 pass, 1 findings, 2 usage/input error, 3 audit incomplete."
+            "Exit codes: 0 pass, 1 findings, 2 usage/input error, "
+            "3 audit incomplete (rule error or finding limit reached)."
         ),
     )
     parser.add_argument("--version", action="version", version=f"openfinguard {__version__}")
@@ -86,7 +87,12 @@ def _parser() -> argparse.ArgumentParser:
             metavar="ISO8601",
             help="reference time for staleness checks (e.g. 2026-01-31T00:00:00+00:00)",
         )
-        p.add_argument("--max-findings-per-rule", type=int, default=1000)
+        p.add_argument(
+            "--max-findings-per-rule",
+            type=int,
+            default=1000,
+            help="findings kept per rule; reaching it makes the audit incomplete (exit 3)",
+        )
         p.add_argument("--max-records", type=int, default=5_000_000)
 
     audit = sub.add_parser("audit", help="audit a dataset file or a PostgreSQL database")
@@ -185,7 +191,10 @@ def _limits(args: argparse.Namespace) -> Limits:
 def _load(args: argparse.Namespace, limits: Limits) -> Dataset:
     if args.input is not None:
         return load_dataset_file(args.input, limits=limits)
-    from openfinguard.adapters.postgres import load_from_postgres, load_mapping_file  # noqa: PLC0415
+    from openfinguard.adapters.postgres import (  # noqa: PLC0415
+        load_from_postgres,
+        load_mapping_file,
+    )
 
     return load_from_postgres(load_mapping_file(args.postgres), limits=limits)
 

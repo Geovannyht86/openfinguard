@@ -167,6 +167,16 @@ def test_lg005_precision_per_currency(amount, currency, bad):
     assert bool(run(MonetaryPrecisionRule(), ds)) is bad
 
 
+@pytest.mark.parametrize(
+    ("amount", "bad"),
+    [("1" * 60 + "." + "1" * 30, True), ("1" * 60 + ".12" + "0" * 28, False)],
+)
+def test_lg005_widest_valid_amount_does_not_crash(amount, bad):
+    # OFG-002-02: 90-digit coefficients used to raise decimal.Inexact.
+    ds = Dataset.build(postings=[posting("E1", "1000", debit=amount)])
+    assert bool(run(MonetaryPrecisionRule(), ds)) is bad
+
+
 def test_lg005_checks_credit_side_too():
     ds = Dataset.build(postings=[posting("E1", "1000", credit="0.001")])
     [finding] = run(MonetaryPrecisionRule(), ds)

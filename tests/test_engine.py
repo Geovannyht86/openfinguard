@@ -49,6 +49,52 @@ def test_cap_equal_to_count_is_not_truncation():
     report = Engine([Many()], Limits(max_findings_per_rule=10)).run(Dataset.build())
     assert len(report.findings) == 10
     assert not report.truncated
+    assert report.complete
+    assert report.incomplete_reasons == ()
+
+
+# OFG-002-01: a truncated audit is incomplete (fail-closed), whatever the threshold.
+
+
+class LowThenCritical(Rule):
+    """Visible findings are harmless; the one past the cap is critical."""
+
+    id = "T-HIDDEN"
+
+    def check(self, dataset):
+        yield self.finding("a", "m", severity=Severity.INFO)
+        yield self.finding("b", "m", severity=Severity.LOW)
+        yield self.finding("c", "m", severity=Severity.CRITICAL)
+
+
+def test_truncated_audit_is_incomplete():
+    report = Engine([Many()], Limits(max_findings_per_rule=3)).run(Dataset.build())
+    assert not report.errors
+    assert not report.complete
+    assert report.incomplete_reasons == ("findings_truncated",)
+
+
+@pytest.mark.parametrize("threshold", list(Severity))
+def test_truncation_hides_critical_finding_so_audit_cannot_pass(threshold):
+    report = Engine([LowThenCritical()], Limits(max_findings_per_rule=2)).run(Dataset.build())
+    assert [f.severity for f in report.findings] == [Severity.LOW, Severity.INFO]
+    assert report.max_severity() is Severity.LOW  # the critical one was never seen
+    assert not report.complete
+    from openfinguard.audit import status_of
+
+    assert status_of(report, threshold) == "incomplete"
+
+
+def test_errors_and_truncation_are_both_reported():
+    report = Engine([Many(), Crash()], Limits(max_findings_per_rule=1)).run(Dataset.build())
+    assert report.incomplete_reasons == ("rule_error", "findings_truncated")
+    assert [r.truncated for r in report.runs] == [True, False]
+
+
+def test_truncation_in_one_rule_makes_whole_audit_incomplete():
+    report = Engine([Quiet(), Many()], Limits(max_findings_per_rule=9)).run(Dataset.build())
+    assert [r.truncated for r in report.runs] == [False, True]
+    assert not report.complete
 
 
 def test_duplicate_and_missing_ids_rejected():

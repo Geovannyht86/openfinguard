@@ -23,7 +23,7 @@ recomendación. Los códigos de salida permiten usarlo como control en CI/CD.
 | **LedgerGuard** | `LG001`-`LG007` | asientos que no son de partida doble, débitos distintos de créditos por asiento y moneda, líneas con ambos lados o ninguno, movimientos huérfanos, más decimales de los que admite la moneda (ISO 4217), reversiones que no reflejan el original o que se repiten, balance de comprobación del libro completo |
 | **TransactionGuard** | `TG001`-`TG006` | identificadores duplicados, claves de idempotencia reutilizadas con otro contenido o ejecutadas dos veces, identificadores sucios o que colisionan, transacciones padre inexistentes, transiciones de estado ilegales, transacciones incompletas o estancadas, reembolsos que superan el monto original |
 | **InvariantGuard** | propias + paquetes `LN`, `WL`, `AC` | motor para invariantes personalizados (`@invariant`, `RecordInvariant`) y paquetes listos para préstamos, billeteras digitales y contabilidad genérica (ecuación contable, saldos normales) |
-| **AuditGuard** | - | informes en terminal, JSON (`openfinguard.report/v1`) y Markdown, con el SHA-256 del conjunto de datos y una huella por hallazgo |
+| **AuditGuard** | - | informes en terminal, JSON (`openfinguard.report/v2`) y Markdown, con el SHA-256 del conjunto de datos y una huella por hallazgo |
 | Núcleo | `DQ001` | los registros ilegibles (por ejemplo `"12,50"` como monto o un flotante binario) se reportan, nunca se descartan en silencio |
 
 Ejecute `openfinguard rules` para ver la lista completa, o consulte [docs/rules.md](docs/rules.md).
@@ -77,7 +77,7 @@ Vea [docs/postgresql.md](docs/postgresql.md) (en inglés) para el formato del ma
 | 0 | auditoría completa, ningún hallazgo igual o superior a `--fail-on` (por defecto `low`; `info` nunca falla) |
 | 1 | auditoría completa, con hallazgos iguales o superiores a `--fail-on` |
 | 2 | error de uso, entrada ilegible o configuración inválida |
-| 3 | auditoría incompleta: una regla falló o la base de datos falló. Nunca lo trate como aprobado |
+| 3 | auditoría incompleta: una regla falló, una regla alcanzó `--max-findings-per-rule` (puede haber hallazgos no vistos) o la base de datos falló. Nunca lo trate como aprobado |
 
 ## Uso como biblioteca
 
@@ -131,9 +131,10 @@ traducción está en el [ROADMAP.md](ROADMAP.md).
 * **Solo lectura.** El motor nunca escribe. El adaptador de PostgreSQL fuerza una
   sesión de solo lectura, la verifica y solo ejecuta `SELECT` construidos con
   identificadores validados.
-* **Sin resultados silenciosos.** Una regla que falla deja la auditoría
-  *incompleta* (código 3); los registros ilegibles son hallazgos; los límites de
-  filas y de hallazgos se informan, nunca se ocultan.
+* **Sin resultados silenciosos.** Una regla que falla, o que alcanza su límite
+  de hallazgos, deja la auditoría *incompleta* (código 3, fail-closed); los
+  registros ilegibles son hallazgos; el límite de filas detiene la auditoría en
+  lugar de truncarla.
 * **Evidencia reproducible.** Cada hallazgo incluye los valores usados para
   decidirlo y una huella estable; cada informe incluye el SHA-256 de los datos.
 * **Sin servicios externos.** El núcleo no tiene dependencias en tiempo de

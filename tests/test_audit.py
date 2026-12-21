@@ -31,8 +31,10 @@ def report():
 
 def test_json_report_structure():
     data = json.loads(render_json(report()))
-    assert data["schema"] == "openfinguard.report/v1"
+    assert data["schema"] == "openfinguard.report/v2"
     assert data["status"] == "incomplete"
+    assert data["complete"] is False
+    assert data["incomplete_reasons"] == ["rule_error"]
     assert data["summary"]["by_severity"]["critical"] == 1
     finding = data["findings"][0]
     assert set(finding) == {
@@ -53,6 +55,8 @@ def test_json_report_structure():
 def test_status_values():
     clean = Engine([]).run(Dataset.build())
     assert report_to_dict(clean)["status"] == "pass"
+    assert report_to_dict(clean)["complete"] is True
+    assert report_to_dict(clean)["incomplete_reasons"] == []
     failing = Engine([Evil()]).run(Dataset.build())
     assert report_to_dict(failing)["status"] == "fail"
 
@@ -91,5 +95,18 @@ def test_terminal_mentions_truncation():
         def check(self, dataset):
             yield from (self.finding(str(i), "m") for i in range(5))
 
-    text = render_terminal(Engine([Many()], Limits(max_findings_per_rule=2)).run(Dataset.build()))
-    assert "finding limit" in text
+    report = Engine([Many()], Limits(max_findings_per_rule=2)).run(Dataset.build())
+    text = render_terminal(report, Severity.CRITICAL)
+    assert "Audit incomplete: T-MANY hit the finding limit" in text
+    assert "Result: INCOMPLETE" in text
+    md = render_markdown(report, Severity.CRITICAL)
+    assert "**Status:** INCOMPLETE" in md
+    assert "Truncated, audit incomplete" in md
+    data = report_to_dict(report, Severity.CRITICAL)
+    assert data["status"] == "incomplete"
+    assert data["complete"] is False
+    assert data["incomplete_reasons"] == ["findings_truncated"]
+    assert data["summary"]["truncated_rules"] == ["T-MANY"]
+    assert data["rules"] == [
+        {"rule_id": "T-MANY", "status": "failed", "findings": 2, "truncated": True}
+    ]
