@@ -839,6 +839,24 @@
    }
   },
   {
+   "id": "decision:D-016",
+   "label": "D-016 Truncated audits are incomplete (fail-closed), exit 3 (OFG-002)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-017",
+   "label": "D-017 `decimal_places()` reads the representation, not arithmetic (OFG-002)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
    "id": "pending:P-01",
    "label": "P-01 Publish to PyPI",
    "file_type": "knowledge",
@@ -913,6 +931,15 @@
   {
    "id": "pending:P-09",
    "label": "P-09 Memory benchmark",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "pending"
+   }
+  },
+  {
+   "id": "pending:P-10",
+   "label": "P-10 Extend the mutation gate to `engine.py`, `audit.py`, `cli.py`",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -997,6 +1024,16 @@
    "metadata": {
     "kind": "risk",
     "evidence": "Verified"
+   }
+  },
+  {
+   "id": "risk:R-09",
+   "label": "R-09 Consumers of `openfinguard.report/v1` that only read `status`",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "risk",
+    "evidence": "Inferred"
    }
   }
  ],
