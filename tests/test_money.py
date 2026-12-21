@@ -206,3 +206,21 @@ def test_exact_arithmetic_error_messages():
 def test_fmt_never_reports_negative_zero():
     assert fmt(Decimal("-0")) == "0"
     assert fmt(Decimal("-0.00")) == "0.00"
+
+
+@pytest.mark.parametrize("raw", ["-0.000", "-0E+3", "-0E-8"])
+def test_fmt_negative_zero_preserves_fixed_point_scale(raw):
+    value = Decimal(raw)
+    assert fmt(value) == format(value.copy_abs(), "f")
+
+
+@pytest.mark.parametrize("raw", ["-123.4500", "123.4500", "-1E+3"])
+def test_fmt_preserves_nonzero_sign_and_scale(raw):
+    value = Decimal(raw)
+    assert fmt(value) == format(value, "f")
+
+
+def test_decimal_places_beyond_exact_arithmetic_context():
+    assert decimal_places(Decimal("9" * 90 + ".12300")) == 3
+    assert decimal_places(Decimal("0E-1000000")) == 0
+    assert decimal_places(Decimal("1E-1000000")) == 1000000
