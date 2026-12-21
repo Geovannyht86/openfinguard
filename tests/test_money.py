@@ -218,3 +218,9 @@ def test_fmt_negative_zero_preserves_fixed_point_scale(raw):
 def test_fmt_preserves_nonzero_sign_and_scale(raw):
     value = Decimal(raw)
     assert fmt(value) == format(value, "f")
+
+
+def test_decimal_places_beyond_exact_arithmetic_context():
+    assert decimal_places(Decimal("9" * 90 + ".12300")) == 3
+    assert decimal_places(Decimal("0E-1000000")) == 0
+    assert decimal_places(Decimal("1E-1000000")) == 1000000
