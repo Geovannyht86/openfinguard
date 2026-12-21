@@ -76,6 +76,12 @@ jobs:
           python-version: "3.12"
       - run: pip install -e . $DEV_DEPS "mutmut>=3.2,<4"
       - run: mutmut run --max-children 4
+      - name: Re-run, once, mutants whose worker crashed outside the tests
+        # A "suspicious" mutant is a worker error, not a test result. One retry; the gate
+        # below still fails if any mutant stays unfinished.
+        run: |
+          names=$(mutmut results --all true | awk -F': ' '$2=="suspicious"{print $1}')
+          if [ -n "$names" ]; then echo "$names"; mutmut run $names; fi
       - name: Mutation gate (fails on empty, incomplete or weak runs)
         run: python scripts/mutation_gate.py --min-score 0.98 --summary mutation-summary.json
       - uses: actions/upload-artifact@v4

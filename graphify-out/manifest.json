@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797861507.4707217,
-    "seen": 1797861535.1474278,
-    "ast_hash": "29578d86026236999035503f4b350fc3",
+    "mtime": 1797877449.4342337,
+    "seen": 1797877457.334006,
+    "ast_hash": "76efff9fe96c3e527e8e3917de3c49f0",
     "semantic_hash": ""
   },
   "benchmarks/bench_engine.py": {
@@ -54,15 +54,15 @@
     "semantic_hash": ""
   },
   "pyproject.toml": {
-    "mtime": 1797861157.2274027,
-    "seen": 1797861535.1474342,
-    "ast_hash": "63c56ad51063aee2b67462eea7eb9fb7",
+    "mtime": 1797861639.5069401,
+    "seen": 1797877457.3340955,
+    "ast_hash": "f6040f8d07c822acb2fcb6e11e21d1b3",
     "semantic_hash": ""
   },
   "scripts/mutation_gate.py": {
-    "mtime": 1797861286.9764256,
-    "seen": 1797861535.147435,
-    "ast_hash": "44dadcf45f4dd1062ecf3d8e38a52683",
+    "mtime": 1797861639.5074613,
+    "seen": 1797877457.334099,
+    "ast_hash": "ec126806601fd6ccadb126823c73b756",
     "semantic_hash": ""
   },
   "scripts/update_golden.py": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797861478.4817364,
-    "seen": 1797861535.1474824,
-    "ast_hash": "cb44ae616b70250c4c4ac3a5a77b981a",
+    "mtime": 1797861711.1439054,
+    "seen": 1797877457.3348994,
+    "ast_hash": "5658e472dcb664751cf20928ed57141c",
     "semantic_hash": ""
   },
   "CODE_OF_CONDUCT.md": {
@@ -417,6 +417,48 @@
     "mtime": 1797861478.483952,
     "seen": 1797861535.1474965,
     "ast_hash": "f512f1a31cf6fac2fc34404e1c0c3b23",
+    "semantic_hash": ""
+  },
+  "docs/reports/mutation-summary.json": {
+    "mtime": 1797861673.2474265,
+    "seen": 1797877457.3340306,
+    "ast_hash": "bbfe1040adf15fc906567540d3333e48",
+    "semantic_hash": ""
+  },
+  "scripts/build_knowledge_graph.py": {
+    "mtime": 1797861678.8263083,
+    "seen": 1797877457.3340971,
+    "ast_hash": "ee4df5b08cab1da9ee43d54c179aa050",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/ARCHITECTURE.md": {
+    "mtime": 1797861591.80281,
+    "seen": 1797877457.3351064,
+    "ast_hash": "096bc22af87265f955cbe6fd25cbec3b",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/DECISIONS.md": {
+    "mtime": 1797861591.7992415,
+    "seen": 1797877457.3351078,
+    "ast_hash": "622dcdb023dc222688c8c9990ff53dcf",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/HANDOFF.md": {
+    "mtime": 1797861591.806671,
+    "seen": 1797877457.3351088,
+    "ast_hash": "160c170db2296429621320401e99026e",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/PENDING.md": {
+    "mtime": 1797861591.8009098,
+    "seen": 1797877457.3351104,
+    "ast_hash": "59849467e79e3d12b8de6c0722c86fb7",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/PROJECT_STATE.md": {
+    "mtime": 1797861591.8048337,
+    "seen": 1797877457.3351116,
+    "ast_hash": "c576fb82855f9cec33d019d83a5d7a86",
     "semantic_hash": ""
   }
 }

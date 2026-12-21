@@ -27,4 +27,4 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 | R-05 | Excluded unreadable records cause follow-on findings | Verified (documented in data-format.md) | Fix `DQ001` first. |
 | R-06 | Read-only guarantee relies on PostgreSQL settings the server honours | Verified against PostgreSQL 16 in tests | Also recommend a SELECT-only role and a replica. |
 | R-07 | One equivalent mutant survives (`fmt` "f" vs "F") | Verified | Documented; gate threshold 0.98. |
-| R-08 | CI has not run on GitHub yet at time of writing | Verified state | See HANDOFF for the latest CI status. |
+| R-08 | Mutation workers can crash on CI runners (2 "suspicious" mutants in one run) | Verified | One automatic re-run of suspicious mutants; the gate still fails if they stay unfinished. |

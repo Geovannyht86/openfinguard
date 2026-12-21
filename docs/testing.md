@@ -42,6 +42,7 @@ mutmut run --max-children 4
 python scripts/mutation_gate.py --min-score 0.98 --summary mutation-summary.json
 ```
 
+CI re-runs `suspicious` mutants (worker crashed outside the tests) once before the gate.
 The gate fails if no mutant was checked, if any mutant is not in a final state
 (timeout, suspicious, not checked), or if the kill rate is below the minimum.
 

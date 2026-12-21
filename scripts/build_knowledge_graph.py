@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -168,21 +167,14 @@ def main() -> int:
     for n in nodes:
         kinds[n["metadata"]["kind"]] = kinds.get(n["metadata"]["kind"], 0) + 1
     print(f"domain graph: {len(nodes)} nodes {kinds}, {len(links)} links")
-    merged = subprocess.run(
-        [
-            "graphify",
-            "merge-graphs",
-            str(OUT / "graph.json"),
-            str(OUT / "domain-graph.json"),
-            "--out",
-            str(OUT / "merged-graph.json"),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    print(merged.stdout.strip() or merged.stderr.strip())
-    return merged.returncode
+    # Same id space as graph.json, so domain links attach to the real code nodes
+    # (`graphify merge-graphs` namespaces each input and would not connect them).
+    merged = dict(code_graph)
+    merged["nodes"] = code_graph["nodes"] + nodes
+    merged["links"] = code_graph["links"] + links
+    (OUT / "merged-graph.json").write_text(json.dumps(merged) + "\n")
+    print(f"merged graph: {len(merged['nodes'])} nodes, {len(merged['links'])} links")
+    return 0
 
 
 if __name__ == "__main__":

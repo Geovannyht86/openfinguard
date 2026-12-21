@@ -1,22 +1,22 @@
 # Graph Report - openfinguard  (2026-12-21)
 
 ## Corpus Check
-- 71 files · ~33,830 words
+- 78 files · ~36,390 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .toml 1, .typed 1)
 
 ## Summary
-- 892 nodes · 2392 edges · 41 communities (32 shown, 9 thin omitted)
-- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 291 edges (avg confidence: 0.93)
+- 933 nodes · 2479 edges · 43 communities (36 shown, 7 thin omitted)
+- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 331 edges (avg confidence: 0.93)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `20d6b2ac`
+- Built from commit: `4989ba65`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Dataset
+- invariants.py
 - .build
 - cli.py
 - run
@@ -25,18 +25,19 @@
 - pytest
 - test_packaging.py
 - with
-- test_money.py
+- Decisions
 - test_postgres.py
 - safe_error_message
 - attributes
 - postgres.py
 - test_security.py
 - AdapterError
-- docs/README.md
+- Dataset format (JSON)
 - body
 - Contributor Covenant Code of Conduct
 - README.md
 - Custom invariants (InvariantGuard)
+- Last session: OFG-001 (2026-12-21)
 - OpenFinGuard
 - OpenFinGuard
 - updates
@@ -47,31 +48,33 @@
 - Testing
 - Roadmap
 - Security policy
-- _canonical
+- Dataset
 - Changelog
 - Auditing PostgreSQL
-- business_rules.py
+- Pending work and risks
 - PULL_REQUEST_TEMPLATE.md
 - Examples
 - openfinguard
+- Report format and exit codes
+- PROJECT_STATE.md
 
 ## God Nodes (most connected - your core abstractions)
 1. `run()` - 95 edges
-2. `Dataset` - 81 edges
-3. `Severity` - 53 edges
-4. `Finding` - 50 edges
+2. `Dataset` - 83 edges
+3. `Severity` - 54 edges
+4. `Finding` - 51 edges
 5. `tx()` - 48 edges
-6. `ds()` - 40 edges
-7. `Rule` - 38 edges
+6. `Rule` - 40 edges
+7. `ds()` - 40 edges
 8. `books()` - 31 edges
-9. `fmt()` - 28 edges
-10. `exact_sum()` - 25 edges
+9. `fmt()` - 29 edges
+10. `exact_sum()` - 26 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `D-004 Keep both debit and credit on postings` --references--> `Posting`  [INFERRED]
+  docs/knowledge/DECISIONS.md → src/openfinguard/model.py
 - `Running them` --references--> `Rule`  [INFERRED]
   docs/invariants.md → src/openfinguard/engine.py
-- `Function invariants` --references--> `Violation`  [INFERRED]
-  docs/invariants.md → src/openfinguard/invariants.py
 - `Added` --references--> `RecordInvariant`  [INFERRED]
   CHANGELOG.md → src/openfinguard/invariants.py
 - `Qué verifica` --references--> `RecordInvariant`  [INFERRED]
@@ -82,35 +85,35 @@
 ## Import Cycles
 - None detected.
 
-## Communities (41 total, 9 thin omitted)
+## Communities (43 total, 7 thin omitted)
 
-### Community 0 - "Dataset"
+### Community 0 - "invariants.py"
 Cohesion: 0.05
-Nodes (39): Adding a rule, Rule, Finding, Severity, FunctionInvariant, _has_collection(), invariant(), wrap() (+31 more)
+Nodes (51): Adding a rule, one_currency_per_customer(), suspense_is_empty(), FunctionInvariant, _has_collection(), invariant(), wrap(), Violation (+43 more)
 
 ### Community 1 - ".build"
-Cohesion: 0.07
-Nodes (66): BalancedEntryRule, DoubleEntryRule, ledger_rules(), MonetaryPrecisionRule, ReversalConsistencyRule, _freeze_tables(), books(), D() (+58 more)
+Cohesion: 0.06
+Nodes (65): load_invariant_file(), ReversalConsistencyRule, _freeze_tables(), books(), D(), entry(), posting(), subjects() (+57 more)
 
 ### Community 2 - "cli.py"
-Cohesion: 0.06
-Nodes (38): _md_escape(), render_json(), render_markdown(), render_terminal(), report_to_dict(), _sanitize_terminal(), status_of(), _build_rules() (+30 more)
+Cohesion: 0.05
+Nodes (39): Extension points, code_id(), main(), _md_escape(), render_json(), render_markdown(), render_terminal(), report_to_dict() (+31 more)
 
 ### Community 3 - "run"
-Cohesion: 0.10
-Nodes (56): DuplicateTransactionRule, IdempotencyRule, IdentifierConsistencyRule, IncompleteTransactionRule, RefundLimitRule, StateConsistencyRule, StateMachine, transaction_rules() (+48 more)
+Cohesion: 0.09
+Nodes (58): Transaction, DuplicateTransactionRule, IdempotencyRule, IdentifierConsistencyRule, IncompleteTransactionRule, _normalise_id(), RefundLimitRule, StateConsistencyRule (+50 more)
 
 ### Community 4 - "test_cli.py"
-Cohesion: 0.06
+Cohesion: 0.05
 Nodes (35): demo_findings(), main(), clean_document(), defective_document(), _entry(), clean_file(), cli(), defective_file() (+27 more)
 
 ### Community 5 - "openfinguard/__init__.py"
-Cohesion: 0.07
-Nodes (23): Benchmarks, Recorded results, suspense_is_empty(), Limits, _account(), _count(), _entry(), _exponents() (+15 more)
+Cohesion: 0.05
+Nodes (31): Benchmarks, Recorded results, Architecture, Data flow of `openfinguard audit`, Modules (`src/openfinguard/`), Engine, Limits, RuleError (+23 more)
 
 ### Community 6 - "pytest"
-Cohesion: 0.06
-Nodes (26): _now(), RuleError, RuleRun, Crash, Many, Quiet, test_cap_equal_to_count_is_not_truncation(), test_crashing_rule_marks_audit_incomplete_and_redacts() (+18 more)
+Cohesion: 0.11
+Nodes (17): _now(), RuleRun, Crash, Many, Quiet, test_cap_equal_to_count_is_not_truncation(), test_crashing_rule_marks_audit_incomplete_and_redacts(), test_duplicate_and_missing_ids_rejected() (+9 more)
 
 ### Community 7 - "test_packaging.py"
 Cohesion: 0.06
@@ -120,16 +123,16 @@ Nodes (23): main(), synthetic(), concurrency, cancel-in-progress, group, env, DE
 Cohesion: 0.07
 Nodes (41): OPENFINGUARD_REQUIRE_POSTGRES, OPENFINGUARD_TEST_DSN, POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, jobs, lint, mutation (+33 more)
 
-### Community 9 - "test_money.py"
-Cohesion: 0.09
-Nodes (28): currency_exponent(), decimal_places(), exceeds_precision(), is_valid_currency(), MoneyError, parse_amount(), test_decimal_places_ignores_trailing_zeros(), test_decimal_places_of_amounts_beyond_default_precision() (+20 more)
+### Community 9 - "Decisions"
+Cohesion: 0.12
+Nodes (16): D-001 Zero runtime dependencies for the core, D-002 Money is `Decimal` with an inexact-trapping context, D-003 Precision check by value, not by scale, D-004 Keep both debit and credit on postings, D-005 Unreadable records become findings (`DQ001`), D-006 Crashing rules make the audit incomplete (exit 3), D-007 Read-only PostgreSQL by configuration, verification and construction, D-008 Exceeding a row limit is an error, not truncation (+8 more)
 
 ### Community 10 - "test_postgres.py"
-Cohesion: 0.19
-Nodes (12): load_from_postgres(), postgres_dsn(), require_postgres(), dsn(), mapping_doc(), schema(), test_audit_does_not_modify_data(), test_float_columns_are_reported_not_trusted() (+4 more)
+Cohesion: 0.15
+Nodes (17): load_from_postgres(), postgres_dsn(), require_postgres(), test_dataset_tables_are_read_only(), test_severity_parse(), dsn(), mapping_doc(), schema() (+9 more)
 
 ### Community 11 - "safe_error_message"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (9): CLAUDE.md - working notes for AI coding agents, Commands, Layout, Project, Rules that must not be broken, redact(), safe_error_message(), test_redact_keeps_useful_context() (+1 more)
 
 ### Community 12 - "attributes"
@@ -145,12 +148,12 @@ Cohesion: 0.24
 Nodes (10): base_mapping(), test_engine_and_guards_do_not_touch_databases(), test_mapping_cannot_hold_credentials(), test_mapping_validation(), test_no_write_sql_anywhere_in_the_package(), test_redact_removes_secrets(), test_safe_identifiers(), test_sql_injection_in_column_name_is_rejected() (+2 more)
 
 ### Community 15 - "AdapterError"
-Cohesion: 0.17
-Nodes (7): AdapterError, _describe(), _import_psycopg(), ReadOnlyPostgres, test_bad_credentials_are_not_echoed(), test_session_is_read_only(), test_statement_timeout_is_enforced()
+Cohesion: 0.21
+Nodes (4): AdapterError, _describe(), _import_psycopg(), ReadOnlyPostgres
 
-### Community 16 - "docs/README.md"
-Cohesion: 0.15
-Nodes (9): Amounts, Dataset format (JSON), Fields, Invalid records, Limits, OpenFinGuard documentation, Exit codes, JSON report (`openfinguard.report/v1`) (+1 more)
+### Community 16 - "Dataset format (JSON)"
+Cohesion: 0.40
+Nodes (5): Amounts, Dataset format (JSON), Fields, Invalid records, Limits
 
 ### Community 17 - "body"
 Cohesion: 0.14
@@ -163,6 +166,10 @@ Nodes (12): 1. Correction, 2. Warning, 3. Temporary Ban, 4. Permanent Ban, Attri
 ### Community 20 - "Custom invariants (InvariantGuard)"
 Cohesion: 0.25
 Nodes (8): Built-in packs, Custom invariants (InvariantGuard), Digital wallets (`WL`), Function invariants, Generic accounting (`AC`), Loans (`LN`), Record invariants, Running them
+
+### Community 21 - "Last session: OFG-001 (2026-12-21)"
+Cohesion: 0.33
+Nodes (5): Gotchas, Handoff, Last session: OFG-001 (2026-12-21), Next steps (in order), Where things are
 
 ### Community 22 - "OpenFinGuard"
 Cohesion: 0.25
@@ -189,7 +196,7 @@ Cohesion: 0.33
 Nodes (5): blank_issues_enabled, contact_links, about, name, url
 
 ### Community 29 - "Testing"
-Cohesion: 0.40
+Cohesion: 0.33
 Nodes (5): Coverage, Mutation testing, PostgreSQL tests are never silently skipped, Regenerating the golden file, Testing
 
 ### Community 30 - "Roadmap"
@@ -200,6 +207,10 @@ Nodes (5): 0.1.x - stabilise the foundation, 0.2 - scale and scope, 0.3 - more s
 Cohesion: 0.40
 Nodes (5): Reporting a vulnerability, Scope, Security design, Security policy, Supported versions
 
+### Community 32 - "Dataset"
+Cohesion: 0.08
+Nodes (21): Rule, _canonical(), Finding, _record_id(), RecordInvariant, _records(), BalancedEntryRule, DoubleEntryRule (+13 more)
+
 ### Community 33 - "Changelog"
 Cohesion: 0.50
 Nodes (4): [0.1.0] - not yet released (candidate prepared 2026-12-21, pending review), Added, Changelog, [Unreleased]
@@ -208,29 +219,37 @@ Nodes (4): [0.1.0] - not yet released (candidate prepared 2026-12-21, pending re
 Cohesion: 0.50
 Nodes (4): Auditing PostgreSQL, Current limitations, Mapping file, Security model
 
+### Community 35 - "Pending work and risks"
+Cohesion: 0.50
+Nodes (3): Pending (tracked as GitHub issues where noted), Pending work and risks, Risks
+
 ### Community 36 - "PULL_REQUEST_TEMPLATE.md"
 Cohesion: 0.50
 Nodes (3): Checklist, How it was tested, What and why
 
+### Community 41 - "Report format and exit codes"
+Cohesion: 0.50
+Nodes (3): Exit codes, JSON report (`openfinguard.report/v1`), Report format and exit codes
+
 ## Knowledge Gaps
 - **1 isolated node(s):** `openfinguard`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 285 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 314 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **7 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Dataset` connect `Dataset` to `.build`, `cli.py`, `run`, `openfinguard/__init__.py`, `pytest`, `test_postgres.py`, `postgres.py`?**
-  _High betweenness centrality (0.121) - this node is a cross-community bridge._
-- **Are the 37 inferred relationships involving `Dataset` (e.g. with `Benchmarks` and `load_from_postgres()`) actually correct?**
-  _`Dataset` has 37 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `Dataset` connect `Dataset` to `invariants.py`, `.build`, `cli.py`, `run`, `openfinguard/__init__.py`, `pytest`, `test_postgres.py`, `postgres.py`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
+- **Are the 39 inferred relationships involving `Dataset` (e.g. with `Benchmarks` and `Data flow of `openfinguard audit``) actually correct?**
+  _`Dataset` has 39 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `openfinguard` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Dataset` be split into smaller, more focused modules?**
-  _Cohesion score 0.05333333333333334 - nodes in this community are weakly interconnected._
+- **Should `invariants.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.05112560488112771 - nodes in this community are weakly interconnected._
 - **Why does `jobs` connect `with` to `test_packaging.py`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
-- **Are the 31 inferred relationships involving `Severity` (e.g. with `render_json()` and `render_markdown()`) actually correct?**
-  _`Severity` has 31 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
+- **Are the 32 inferred relationships involving `Severity` (e.g. with `Modules (`src/openfinguard/`)` and `render_json()`) actually correct?**
+  _`Severity` has 32 INFERRED edges - model-reasoned connections that need verification._
 - **Should `.build` be split into smaller, more focused modules?**
-  _Cohesion score 0.06641198942109904 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06172839506172839 - nodes in this community are weakly interconnected._
