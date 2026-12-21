@@ -1,0 +1,242 @@
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from openfinguard import __version__
+from openfinguard.cli import EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_OK, EXIT_USAGE, main
+from openfinguard.demo import clean_document, defective_document
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def cli(*args):
+    out, err = io.StringIO(), io.StringIO()
+    code = main(list(args), out=out, err=err)
+    return code, out.getvalue(), err.getvalue()
+
+
+@pytest.fixture
+def clean_file(tmp_path):
+    file = tmp_path / "clean.json"
+    file.write_text(json.dumps(clean_document()))
+    return file
+
+
+@pytest.fixture
+def defective_file(tmp_path):
+    file = tmp_path / "defective.json"
+    file.write_text(json.dumps(defective_document()))
+    return file
+
+
+def test_version(capsys):
+    assert main(["--version"]) == EXIT_OK
+    assert capsys.readouterr().out.strip() == f"openfinguard {__version__}"
+
+
+def test_help(capsys):
+    assert main(["--help"]) == EXIT_OK
+    assert "audit" in capsys.readouterr().out
+
+
+def test_no_command_prints_help_and_fails():
+    code, out, _ = cli()
+    assert code == EXIT_USAGE
+    assert "usage" in out
+
+
+def test_unknown_option_is_usage_error(capsys):
+    assert main(["audit", "--bogus"]) == EXIT_USAGE
+
+
+def test_audit_clean_passes(clean_file):
+    code, out, _ = cli("audit", "--input", str(clean_file))
+    assert code == EXIT_OK, out
+    assert "Result: PASS" in out
+
+
+def test_audit_defective_fails_with_findings(defective_file):
+    code, out, _ = cli(
+        "audit",
+        "--input",
+        str(defective_file),
+        "--format",
+        "json",
+        "--as-of",
+        "2026-01-15T12:00:00+00:00",
+    )
+    assert code == EXIT_FINDINGS
+    data = json.loads(out)
+    assert data["status"] == "fail"
+    assert data["summary"]["findings"] == 40
+
+
+def test_fail_on_threshold(defective_file):
+    code, _, _ = cli("audit", "-i", str(defective_file), "--rules", "LG005", "--fail-on", "high")
+    assert code == EXIT_OK  # LG005 findings are medium
+    code, _, _ = cli("audit", "-i", str(defective_file), "--rules", "LG005", "--fail-on", "medium")
+    assert code == EXIT_FINDINGS
+
+
+def test_rule_selection(defective_file):
+    _, out, _ = cli("audit", "-i", str(defective_file), "--rules", "TG001", "--format", "json")
+    assert {f["rule_id"] for f in json.loads(out)["findings"]} == {"TG001"}
+    _, out, _ = cli(
+        "audit", "-i", str(defective_file), "--exclude", "LG,TG,DQ,LN,WL,AC", "--format", "json"
+    )
+    assert json.loads(out)["findings"] == []
+
+
+def test_output_file_and_markdown(defective_file, tmp_path):
+    target = tmp_path / "report.md"
+    code, out, _ = cli(
+        "audit", "-i", str(defective_file), "--format", "markdown", "-o", str(target)
+    )
+    assert code == EXIT_FINDINGS
+    assert out == ""
+    assert target.read_text().startswith("# OpenFinGuard audit report")
+
+
+def test_custom_invariants(clean_file, tmp_path):
+    rules = tmp_path / "rules.py"
+    rules.write_text(
+        "from openfinguard import RecordInvariant\n"
+        "small = RecordInvariant('X100', collection='transactions',\n"
+        "    predicate=lambda t: t.amount is None or t.amount < 50, message='too big')\n"
+    )
+    code, out, _ = cli(
+        "audit",
+        "-i",
+        str(clean_file),
+        "--invariants",
+        str(rules),
+        "--rules",
+        "X100",
+        "--format",
+        "json",
+    )
+    assert code == EXIT_FINDINGS
+    assert {f["subject"] for f in json.loads(out)["findings"]} == {
+        "transactions:T1",
+        "transactions:T3",
+    }
+
+
+def test_crashing_invariant_exits_incomplete(clean_file, tmp_path):
+    rules = tmp_path / "rules.py"
+    rules.write_text(
+        "from openfinguard import invariant\n"
+        "@invariant('X200')\n"
+        "def boom(ds):\n"
+        "    raise RuntimeError('broken rule')\n"
+    )
+    code, out, _ = cli("audit", "-i", str(clean_file), "--invariants", str(rules))
+    assert code == EXIT_INCOMPLETE
+    assert "INCOMPLETE" in out
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["audit", "-i", "does-not-exist.json"],
+        ["audit", "-i", "x.json", "--fail-on", "urgent"],
+        ["audit", "-i", "x.json", "--as-of", "soon"],
+        ["audit", "-i", "x.json", "--rules", "NOPE"],
+        ["audit", "-i", "x.json", "--max-records", "0"],
+        ["validate", "does-not-exist.json"],
+    ],
+)
+def test_usage_errors(args, clean_file):
+    args = [str(clean_file) if a == "x.json" else a for a in args]
+    code, _, err = cli(*args)
+    assert code == EXIT_USAGE
+    assert err.startswith("openfinguard: error:")
+    assert "Traceback" not in err
+
+
+def test_validate(clean_file, tmp_path):
+    code, out, _ = cli("validate", str(clean_file))
+    assert code == EXIT_OK
+    assert "Valid." in out
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"transactions": [{"id": "T1", "amount": "1,0"}, {"amount": "1"}]}))
+    code, out, _ = cli("validate", str(bad), "--format", "json")
+    assert code == EXIT_FINDINGS
+    data = json.loads(out)
+    assert data["valid"] is False
+    assert [i["field"] for i in data["issues"]] == ["amount", "id"]
+    code, out, _ = cli("validate", str(bad))
+    assert "INVALID transactions T1" in out
+
+
+@pytest.mark.parametrize("fmt", ["terminal", "json", "markdown"])
+def test_rules_listing(fmt):
+    code, out, _ = cli("rules", "--format", fmt)
+    assert code == EXIT_OK
+    for rule_id in ("LG001", "LG007", "TG006", "LN001", "WL003", "AC002", "DQ001"):
+        assert rule_id in out
+
+
+def test_demo_self_check_passes(tmp_path):
+    target = tmp_path / "demo.json"
+    code, out, err = cli("demo", "--format", "json", "--write-dataset", str(target))
+    assert code == EXIT_OK, err
+    assert "40/40 planted defects detected" in err
+    assert "PASSED" in err
+    assert json.loads(out)["summary"]["findings"] == 40
+    assert json.loads(target.read_text())["transactions"]
+
+
+def test_demo_clean():
+    code, out, _ = cli("demo", "--dataset", "clean", "--no-color")
+    assert code == EXIT_OK
+    assert "Result: PASS" in out
+
+
+def test_demo_self_check_fails_when_detection_breaks(monkeypatch):
+    from openfinguard import demo
+
+    monkeypatch.setitem(demo.EXPECTED_FINDINGS, ("LG002", "entry:NOPE"), "never planted")
+    code, _, err = cli("demo", "--format", "json")
+    assert code == EXIT_INCOMPLETE
+    assert "missed: LG002 entry:NOPE" in err
+
+
+def test_examples_are_runnable():
+    code, _, err = cli("validate", str(EXAMPLES / "datasets" / "ecommerce_payments.json"))
+    assert code == EXIT_OK, err
+    code, out, _ = cli(
+        "audit", "-i", str(EXAMPLES / "datasets" / "ecommerce_payments.json"), "--format", "json"
+    )
+    assert code == EXIT_FINDINGS
+    assert json.loads(out)["findings"]
+
+
+def test_terminal_color_only_on_tty(clean_file, monkeypatch):
+    class TTY(io.StringIO):
+        def isatty(self):
+            return True
+
+    out = TTY()
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    main(["demo"], out=out, err=io.StringIO())
+    assert "\x1b[" in out.getvalue()
+    out = TTY()
+    monkeypatch.setenv("NO_COLOR", "1")
+    main(["demo"], out=out, err=io.StringIO())
+    assert "\x1b[" not in out.getvalue()
+
+
+def test_internal_errors_are_reported_without_traceback(monkeypatch, clean_file):
+    import openfinguard.cli as cli_module
+
+    def boom(*a, **k):
+        raise RuntimeError("secret password=abc123 leaked?")
+
+    monkeypatch.setattr(cli_module, "load_dataset_file", boom)
+    code, _, err = cli("audit", "-i", str(clean_file))
+    assert code == EXIT_INCOMPLETE
+    assert "abc123" not in err
+    assert "internal error" in err

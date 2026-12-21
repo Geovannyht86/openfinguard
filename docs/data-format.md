@@ -1,0 +1,74 @@
+# Dataset format (JSON)
+
+`openfinguard audit --input FILE` and `openfinguard validate FILE` read one JSON
+object. Every key is optional; unknown top-level keys are rejected so typos do
+not silently disable checks.
+
+```json
+{
+  "openfinguard_dataset": 1,
+  "description": "free text",
+  "currency_exponents": {"XTS": 4},
+  "accounts": [{"code": "1000", "type": "asset", "currency": "USD", "contra": false}],
+  "entries": [{"id": "E1", "date": "2026-01-31", "description": "...", "reverses": null}],
+  "postings": [
+    {"id": "P1", "entry_id": "E1", "account": "1000", "currency": "USD", "debit": "10.00", "credit": "0"},
+    {"id": "P2", "entry_id": "E1", "account": "4000", "currency": "USD", "side": "credit", "amount": "10.00"}
+  ],
+  "transactions": [{
+    "id": "T1", "idempotency_key": "K1", "amount": "10.00", "currency": "USD",
+    "status": "settled", "account": "C-1", "kind": "payment", "parent_id": null,
+    "created_at": "2026-01-31T10:00:00+00:00",
+    "status_history": ["pending", "authorized", "captured", "settled"]
+  }],
+  "tables": {"loans": [], "loan_payments": [], "wallets": [], "wallet_movements": []}
+}
+```
+
+## Fields
+
+**accounts** - `code` (required), `type` (`asset`, `liability`, `equity`, `income`,
+`expense`), `currency`, `contra` (boolean; exempts the account from `AC002`).
+
+**entries** - `id` (required), `date`, `description`, `reverses` (id of the entry this one reverses).
+
+**postings** - `entry_id`, `account`, `currency` (required), `id` (defaults to
+`#<index>`), and either `debit` / `credit` or `side` (`debit`/`credit`) + `amount`.
+Both `debit` and `credit` are kept, so a line carrying both is detected (`LG003`).
+
+**transactions** - `id` (required), `idempotency_key`, `amount`, `currency`,
+`status`, `account`, `kind` (default `payment`; `refund` enables refund checks),
+`parent_id`, `created_at` (ISO 8601; naive times are treated as UTC),
+`status_history` (list, or a string such as `"pending>settled"`).
+
+**tables** - any extra tables as lists of objects. The invariant packs use
+`loans`, `loan_payments`, `wallets` and `wallet_movements` (see
+[invariants.md](invariants.md)); your own invariants can use any name.
+
+## Amounts
+
+Amounts must be exact: JSON numbers are read as decimals exactly as written
+(`0.1` stays `0.1`), and strings must be plain decimals such as `"-1250.75"`.
+`NaN`, `Infinity`, exponent notation (`"1e5"`), thousands separators (`"1,000"`)
+and decimal commas (`"12,50"`) are rejected.
+
+## Invalid records
+
+A record that cannot be read (missing required field, invalid amount, wrong
+type, string longer than 512 characters) is excluded from the other rules and
+reported as a `DQ001` finding. Excluding a record can cause follow-on findings
+(for example an entry left with a single line); fix the `DQ001` findings first.
+
+Structural problems (not JSON, wrong shape, unknown keys, over the size or
+record limits) stop the command with exit code 2.
+
+## Limits
+
+| Limit | Default | CLI option |
+|---|---:|---|
+| input file size | 256 MiB | - |
+| records per dataset | 5,000,000 | `--max-records` |
+| findings kept per rule | 1,000 | `--max-findings-per-rule` |
+| string field length | 512 | - |
+
+When a rule reaches its finding limit the report says so (`truncated_rules`).

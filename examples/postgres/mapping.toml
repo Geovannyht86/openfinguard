@@ -1,0 +1,21 @@
+# Maps the example schema to OpenFinGuard's logical fields.
+# The connection string is NOT stored here: export it in the environment variable
+# named by dsn_env, e.g.  export OPENFINGUARD_DSN="host=localhost dbname=books user=ofg_auditor"
+
+[connection]
+dsn_env = "OPENFINGUARD_DSN"
+schema = "ofg_example"
+statement_timeout_ms = 30000   # per query, enforced by the server
+max_rows = 1000000             # more rows than this is an error, never a silent truncation
+
+[collections.accounts]
+table = "chart_of_accounts"
+columns = { code = "account_code", type = "account_type" }
+
+[collections.entries]
+table = "journal_entries"
+columns = { id = "entry_id", date = "booked_on", reverses = "reverses_entry" }
+
+[collections.postings]
+table = "journal_lines"
+columns = { id = "line_id", entry_id = "entry_id", account = "account_code", currency = "currency", debit = "debit", credit = "credit" }

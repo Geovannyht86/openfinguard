@@ -1,0 +1,59 @@
+# Report format and exit codes
+
+## Exit codes
+
+| Code | Meaning |
+|---:|---|
+| 0 | audit complete, no finding at or above `--fail-on` |
+| 1 | audit complete, findings at or above `--fail-on` (`validate`: invalid records found) |
+| 2 | usage error, unreadable input or invalid configuration |
+| 3 | audit incomplete (a rule raised an exception, the database failed) |
+
+`--fail-on` accepts `info`, `low` (default), `medium`, `high`, `critical`.
+`openfinguard demo` exits 0 when its self-check passes and 3 when it does not.
+
+## JSON report (`openfinguard.report/v1`)
+
+```json
+{
+  "schema": "openfinguard.report/v1",
+  "tool": {"name": "openfinguard", "version": "0.1.0"},
+  "generated_at": "2026-12-21T12:00:00+00:00",
+  "status": "fail",
+  "fail_on": "low",
+  "dataset": {"source": "file:books.json", "sha256": "...", "records": 24},
+  "summary": {
+    "findings": 4,
+    "by_severity": {"critical": 4, "high": 0, "medium": 0, "low": 0, "info": 0},
+    "rules_run": 22,
+    "rules_not_applicable": ["LN001", "LN002"],
+    "truncated_rules": []
+  },
+  "errors": [],
+  "rules": [{"rule_id": "LG001", "status": "passed", "findings": 0, "truncated": false}],
+  "findings": [{
+    "fingerprint": "3fbeb5a66703a06e",
+    "rule_id": "LG002",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "entry:E10",
+    "message": "Entry E10 is unbalanced in USD: debits 100.00 vs credits 90.00.",
+    "evidence": {"entry_id": "E10", "currency": "USD", "total_debit": "100.00",
+                 "total_credit": "90.00", "difference": "10.00", "posting_ids": ["E10-1", "E10-2"]},
+    "recommendation": "Find the line with the wrong amount or side and correct it ..."
+  }],
+  "disclaimer": "OpenFinGuard reports automated integrity checks ..."
+}
+```
+
+* `status` is `pass`, `fail` or `incomplete`.
+* `dataset.sha256` is computed over a canonical serialisation of the parsed
+  data, so two reports with the same hash audited the same records.
+* `fingerprint` is the first 16 hex characters of SHA-256 over rule id, subject
+  and evidence: use it to track a finding across runs or to suppress known ones.
+* Amounts in `evidence` are decimal strings, never floats.
+* Set `SOURCE_DATE_EPOCH` to make `generated_at` (and therefore the whole
+  report) reproducible byte for byte.
+
+A rule's `status` is `passed`, `failed`, `not_applicable` (the dataset has no
+data for it, e.g. no `loans` table) or `error`.

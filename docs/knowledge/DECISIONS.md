@@ -1,0 +1,73 @@
+# Decisions
+
+Each decision has a stable id; the knowledge graph links to these ids.
+Format: context -> decision -> consequence. Status `accepted` unless noted.
+
+## D-001 Zero runtime dependencies for the core
+The core (engine, guards, loader, reports, CLI) uses only the standard library;
+`psycopg` is an optional extra (`openfinguard[postgres]`). Keeps installs small,
+auditable and usable offline; verified by `tests/test_packaging.py` (wheel has no
+unconditional `Requires-Dist`).
+
+## D-002 Money is `Decimal` with an inexact-trapping context
+Floats are rejected at the boundary; sums and differences use a 80-digit context
+that traps `Inexact`, so they raise instead of rounding. Unary minus and `abs()`
+are avoided in rules (they round in the default 28-digit context); use
+`copy_negate()` / `copy_abs()`.
+
+## D-003 Precision check by value, not by scale
+`10.500 USD` is accepted (it equals `10.50`); `10.505 USD` is not. Databases often
+store a wider scale than the currency needs, which is not itself a defect.
+
+## D-004 Keep both debit and credit on postings
+Instead of a signed amount, `Posting` keeps `debit` and `credit`, so a line with
+both sides set is detected (`LG003`) instead of being netted.
+
+## D-005 Unreadable records become findings (`DQ001`)
+Record-level problems do not abort the audit; the record is excluded and
+reported. Structural problems (bad JSON, unknown keys, limits) abort with exit 2.
+Trade-off: an excluded record can cause follow-on findings (documented).
+
+## D-006 Crashing rules make the audit incomplete (exit 3)
+Never a silent pass. A rule that raises is recorded as an error; reports carry
+`status: incomplete`.
+
+## D-007 Read-only PostgreSQL by configuration, verification and construction
+Session read-only settings + `SHOW transaction_read_only` check + only `SELECT`
+built with `psycopg.sql.Identifier` and an identifier allow-list; no free-form SQL
+in the mapping; DSN only from an environment variable.
+
+## D-008 Exceeding a row limit is an error, not truncation
+Reading `max_rows + 1` and failing when exceeded avoids auditing a silent subset.
+
+## D-009 Invariant packs run only when their tables exist
+Otherwise they are `not_applicable` in the report, so absence of data is never
+presented as a pass.
+
+## D-010 Demo with planted defects doubles as a self-test
+`openfinguard demo` exits 0 only if all 40 planted defects (and nothing else) are
+found and the clean books produce zero findings.
+
+## D-011 Golden file for messages and evidence
+Evidence is part of the product. `tests/golden/demo_findings.json` pins every
+demo finding; it was introduced after the first mutation run showed 262 survivors,
+most of them in messages and evidence.
+
+## D-012 Mutation testing scope and gate
+mutmut 3 mutates `money.py`, `ledger.py`, `transaction.py` (the whole package is
+copied; others are excluded via `do_not_mutate`). `scripts/mutation_gate.py`
+fails on zero mutants, unfinished mutants or a kill rate below 0.98.
+
+## D-013 Packaging with hatchling, version in `__init__.py`
+`pyproject.toml` with PEP 639 licence metadata (`License-Expression: Apache-2.0`).
+PyPI name `openfinguard` was free on 2026-12-21 (`/pypi/openfinguard/json` -> 404);
+not published, by instruction, until the owner reviews.
+
+## D-014 Graphify for structural knowledge
+`graphify update .` builds the code/doc graph without an LLM;
+`scripts/build_knowledge_graph.py` adds domain nodes (rules, tests, mutations,
+decisions, risks, demo findings) and merges them.
+
+## D-015 Idempotency key scope is global by default
+`TG002` treats keys as globally unique; `IdempotencyRule(scope=("account",))`
+scopes them. The CLI does not expose scope yet (see PENDING).

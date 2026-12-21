@@ -1,0 +1,666 @@
+[
+  {
+    "fingerprint": "5dd16818b1a8dfd6",
+    "rule_id": "AC001",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "ledger:USD",
+    "message": "Accounting equation fails in USD: 9837.500 != 9784.50",
+    "evidence": {
+      "assets_plus_expenses": "9837.500",
+      "currency": "USD",
+      "difference": "53.000",
+      "liabilities_equity_income": "9784.50"
+    },
+    "recommendation": "Classify every account and locate the entries that break the equation."
+  },
+  {
+    "fingerprint": "3fbeb5a66703a06e",
+    "rule_id": "LG002",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "entry:E10",
+    "message": "Entry E10 is unbalanced in USD: debits 100.00 vs credits 90.00.",
+    "evidence": {
+      "currency": "USD",
+      "difference": "10.00",
+      "entry_id": "E10",
+      "posting_ids": [
+        "E10-1",
+        "E10-2"
+      ],
+      "total_credit": "90.00",
+      "total_debit": "100.00"
+    },
+    "recommendation": "Find the line with the wrong amount or side and correct it with an adjusting entry; never edit posted lines in place."
+  },
+  {
+    "fingerprint": "ee070a2318398e75",
+    "rule_id": "LG002",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "entry:E11",
+    "message": "Entry E11 is unbalanced in USD: debits 50.00 vs credits 0.",
+    "evidence": {
+      "currency": "USD",
+      "difference": "50.00",
+      "entry_id": "E11",
+      "posting_ids": [
+        "E11-1"
+      ],
+      "total_credit": "0",
+      "total_debit": "50.00"
+    },
+    "recommendation": "Find the line with the wrong amount or side and correct it with an adjusting entry; never edit posted lines in place."
+  },
+  {
+    "fingerprint": "b9cdc1a4f788f5d9",
+    "rule_id": "LG007",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "ledger:USD",
+    "message": "Ledger does not balance in USD: debits 12389.755 vs credits 12329.755.",
+    "evidence": {
+      "currency": "USD",
+      "difference": "60.000",
+      "total_credit": "12329.755",
+      "total_debit": "12389.755"
+    },
+    "recommendation": "Run LG002 and LG004 to locate the unbalanced or orphan lines that cause the ledger-level difference."
+  },
+  {
+    "fingerprint": "08f18c4b227544db",
+    "rule_id": "LN002",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "loan:L2",
+    "message": "Loan L2 reports outstanding 500.00 but payments imply 400.00",
+    "evidence": {
+      "expected_outstanding": "400.00",
+      "loan_id": "L2",
+      "principal": "500.00",
+      "principal_repaid": "100.00",
+      "reported_outstanding": "500.00"
+    },
+    "recommendation": "Recompute the balance from the payment history and correct it with an adjusting transaction; refund any overpayment."
+  },
+  {
+    "fingerprint": "b2768903ae388b6f",
+    "rule_id": "LN002",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "loan:L3",
+    "message": "Loan L3 is closed with outstanding principal 300.00",
+    "evidence": {
+      "expected_outstanding": "300.00",
+      "loan_id": "L3",
+      "principal": "300.00",
+      "principal_repaid": "0",
+      "status": "closed"
+    },
+    "recommendation": "Recompute the balance from the payment history and correct it with an adjusting transaction; refund any overpayment."
+  },
+  {
+    "fingerprint": "e97411d29cb333bd",
+    "rule_id": "TG001",
+    "module": "TransactionGuard",
+    "severity": "critical",
+    "subject": "transaction:T10",
+    "message": "Transaction id T10 appears 2 times with identical payloads.",
+    "evidence": {
+      "amounts": [
+        "10.00",
+        "10.00"
+      ],
+      "identical_payloads": true,
+      "occurrences": 2,
+      "statuses": [
+        "settled",
+        "failed"
+      ],
+      "transaction_id": "T10"
+    },
+    "recommendation": "Determine whether money moved twice; keep one record, reverse the other through the ledger, and add a unique constraint on the identifier."
+  },
+  {
+    "fingerprint": "e3b7b5431b8a235f",
+    "rule_id": "TG002",
+    "module": "TransactionGuard",
+    "severity": "critical",
+    "subject": "idempotency_key:K-CONFLICT",
+    "message": "Idempotency key K-CONFLICT was reused for 2 transactions with different payloads.",
+    "evidence": {
+      "distinct_payloads": 2,
+      "idempotency_key": "K-CONFLICT",
+      "kind": "payload_conflict",
+      "transaction_ids": [
+        "T13",
+        "T14"
+      ]
+    },
+    "recommendation": "Store the key with a unique constraint and return the original result on retry; reject a reused key whose payload differs."
+  },
+  {
+    "fingerprint": "e81968190d905740",
+    "rule_id": "TG002",
+    "module": "TransactionGuard",
+    "severity": "critical",
+    "subject": "idempotency_key:K-RETRY",
+    "message": "Idempotency key K-RETRY produced 2 transactions with the same payload: the request was executed more than once.",
+    "evidence": {
+      "distinct_payloads": 1,
+      "idempotency_key": "K-RETRY",
+      "kind": "duplicate_execution",
+      "transaction_ids": [
+        "T11",
+        "T12"
+      ]
+    },
+    "recommendation": "Store the key with a unique constraint and return the original result on retry; reject a reused key whose payload differs."
+  },
+  {
+    "fingerprint": "89f5281307738632",
+    "rule_id": "TG006",
+    "module": "TransactionGuard",
+    "severity": "critical",
+    "subject": "transaction:T23",
+    "message": "Refunds of T23 total 60.00, more than its amount 50.00.",
+    "evidence": {
+      "amount": "50.00",
+      "refund_ids": [
+        "R1",
+        "R2"
+      ],
+      "refunded": "60.00",
+      "transaction_id": "T23"
+    },
+    "recommendation": "Lock the parent payment while refunding and check the remaining refundable amount inside the same database transaction."
+  },
+  {
+    "fingerprint": "41aa1cbddbd39b88",
+    "rule_id": "WL001",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "wallet:W2",
+    "message": "Wallet W2 balance 80.00 != movements total 100.00",
+    "evidence": {
+      "difference": "-20.00",
+      "movement_count": 1,
+      "movements_total": "100.00",
+      "stored_balance": "80.00",
+      "wallet_id": "W2"
+    },
+    "recommendation": "Treat movements as the source of truth: recompute the balance, then find the write path that updated the balance without a movement (or vice versa)."
+  },
+  {
+    "fingerprint": "99c8dde4c5e871b9",
+    "rule_id": "AC001",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "account:9999",
+    "message": "Account 9999 has postings but no valid type",
+    "evidence": {
+      "account": "9999",
+      "allowed": [
+        "asset",
+        "liability",
+        "equity",
+        "income",
+        "expense"
+      ],
+      "type": null
+    },
+    "recommendation": "Classify every account and locate the entries that break the equation."
+  },
+  {
+    "fingerprint": "85f616b62d8fee67",
+    "rule_id": "DQ001",
+    "module": "Core",
+    "severity": "high",
+    "subject": "transactions:T30",
+    "message": "transactions record T30: field 'amount' amount must be a plain decimal string like '123.45'.",
+    "evidence": {
+      "collection": "transactions",
+      "field": "amount",
+      "index": 23,
+      "problem": "amount must be a plain decimal string like '123.45'",
+      "record_id": "T30"
+    },
+    "recommendation": "Fix the record at the source. Until then, results of other rules may be affected by the excluded record."
+  },
+  {
+    "fingerprint": "0c97ccda71dcd034",
+    "rule_id": "LG001",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "entry:E11",
+    "message": "Entry E11 is not double entry: 1 posting(s), debit side present, credit side missing.",
+    "evidence": {
+      "entry_id": "E11",
+      "has_credit": false,
+      "has_debit": true,
+      "posting_count": 1,
+      "posting_ids": [
+        "E11-1"
+      ]
+    },
+    "recommendation": "Post the missing counterpart line, or void the entry through a proper reversal."
+  },
+  {
+    "fingerprint": "390ceaab60d45e31",
+    "rule_id": "LG003",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "posting:E12-1",
+    "message": "Posting E12-1 in entry E12: both debit and credit are non-zero.",
+    "evidence": {
+      "credit": "30.00",
+      "debit": "30.00",
+      "entry_id": "E12",
+      "posting_id": "E12-1",
+      "problems": [
+        "both debit and credit are non-zero"
+      ]
+    },
+    "recommendation": "Split lines that carry both a debit and a credit, remove zero lines and express negative amounts as the opposite side."
+  },
+  {
+    "fingerprint": "32f91e8df42a5c98",
+    "rule_id": "LG004",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "posting:E14-1",
+    "message": "Posting E14-1 references account 9999, which is not in the chart of accounts.",
+    "evidence": {
+      "entry_id": "E14",
+      "missing_account": "9999",
+      "posting_id": "E14-1"
+    },
+    "recommendation": "Restore the missing entry header or account, or move the posting to the right entry; add a foreign key so the database rejects orphans."
+  },
+  {
+    "fingerprint": "ecea986b73c19d66",
+    "rule_id": "LG004",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "posting:E99-1",
+    "message": "Posting E99-1 references entry E99, which does not exist.",
+    "evidence": {
+      "missing_entry_id": "E99",
+      "posting_id": "E99-1"
+    },
+    "recommendation": "Restore the missing entry header or account, or move the posting to the right entry; add a foreign key so the database rejects orphans."
+  },
+  {
+    "fingerprint": "0b51274ea66f8b10",
+    "rule_id": "LG004",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "posting:E99-2",
+    "message": "Posting E99-2 references entry E99, which does not exist.",
+    "evidence": {
+      "missing_entry_id": "E99",
+      "posting_id": "E99-2"
+    },
+    "recommendation": "Restore the missing entry header or account, or move the posting to the right entry; add a foreign key so the database rejects orphans."
+  },
+  {
+    "fingerprint": "89bed4231c0a8f9e",
+    "rule_id": "LG006",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "entry:E17",
+    "message": "Entry E17 does not mirror entry E6 (2 account/currency mismatch(es)).",
+    "evidence": {
+      "entry_id": "E17",
+      "mismatches": [
+        {
+          "account": "1000",
+          "actual_net": "100.00",
+          "currency": "USD",
+          "expected_net": "120.25"
+        },
+        {
+          "account": "5000",
+          "actual_net": "-100.00",
+          "currency": "USD",
+          "expected_net": "-120.25"
+        }
+      ],
+      "reverses": "E6"
+    },
+    "recommendation": "Generate reversals from the original entry's lines instead of re-keying them, and enforce one reversal per entry with a unique constraint."
+  },
+  {
+    "fingerprint": "90a19f7a6002b18a",
+    "rule_id": "LG006",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "entry:E18",
+    "message": "Entry E18 reverses entry E404, which does not exist.",
+    "evidence": {
+      "entry_id": "E18",
+      "reverses": "E404"
+    },
+    "recommendation": "Generate reversals from the original entry's lines instead of re-keying them, and enforce one reversal per entry with a unique constraint."
+  },
+  {
+    "fingerprint": "963da8cbe98a5cee",
+    "rule_id": "LG006",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "entry:E4",
+    "message": "Entry E4 is reversed 2 times.",
+    "evidence": {
+      "entry_id": "E4",
+      "reversed_by": [
+        "E19",
+        "E5"
+      ]
+    },
+    "recommendation": "Generate reversals from the original entry's lines instead of re-keying them, and enforce one reversal per entry with a unique constraint."
+  },
+  {
+    "fingerprint": "523395365ccb0ea5",
+    "rule_id": "LN001",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "loan_payment:LP2",
+    "message": "Payment LP2 of 125.00 allocates 120.00",
+    "evidence": {
+      "amount": "125.00",
+      "difference": "5.00",
+      "fees": "0",
+      "interest": "20.00",
+      "loan_id": "L2",
+      "payment_id": "LP2",
+      "principal": "100.00"
+    },
+    "recommendation": "Re-run the allocation for the payment and store all components atomically."
+  },
+  {
+    "fingerprint": "5e6c909c3dcfea28",
+    "rule_id": "LN003",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "loan_payment:LP3",
+    "message": "Payment LP3 references unknown loan L404",
+    "evidence": {
+      "loan_id": "L404",
+      "payment_id": "LP3"
+    },
+    "recommendation": "Link the payment to its loan or move it to a suspense account for review."
+  },
+  {
+    "fingerprint": "b2194d6c6f5176db",
+    "rule_id": "TG003",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T15 ",
+    "message": "Transaction id 'T15 ' contains whitespace padding or control characters.",
+    "evidence": {
+      "problem": "unclean_identifier",
+      "transaction_id": "T15 "
+    },
+    "recommendation": "Normalise identifiers at the API boundary and enforce referential integrity between child transactions (refunds, reversals) and their parent."
+  },
+  {
+    "fingerprint": "a58e63a9f564c515",
+    "rule_id": "TG003",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T17",
+    "message": "Transaction T17 references parent T404, which does not exist.",
+    "evidence": {
+      "missing_parent_id": "T404",
+      "transaction_id": "T17"
+    },
+    "recommendation": "Normalise identifiers at the API boundary and enforce referential integrity between child transactions (refunds, reversals) and their parent."
+  },
+  {
+    "fingerprint": "e07e55ab7a39aca6",
+    "rule_id": "TG003",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:t16",
+    "message": "Identifiers ['T16', 't16'] differ only by case, spacing or Unicode form and may refer to the same transaction.",
+    "evidence": {
+      "identifiers": [
+        "T16",
+        "t16"
+      ],
+      "normalised_id": "t16"
+    },
+    "recommendation": "Normalise identifiers at the API boundary and enforce referential integrity between child transactions (refunds, reversals) and their parent."
+  },
+  {
+    "fingerprint": "8e406f30e70cfc71",
+    "rule_id": "TG004",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T18",
+    "message": "Transaction T18 moved from 'pending' to 'captured', which is not allowed.",
+    "evidence": {
+      "from": "pending",
+      "history": [
+        "pending",
+        "captured"
+      ],
+      "to": "captured",
+      "transaction_id": "T18"
+    },
+    "recommendation": "Enforce the state machine in one place (database constraint or domain service) and investigate how the illegal transition happened."
+  },
+  {
+    "fingerprint": "ab771c268c923fba",
+    "rule_id": "TG004",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T19",
+    "message": "Transaction T19 has unknown status 'teleported'.",
+    "evidence": {
+      "known": [
+        "authorized",
+        "cancelled",
+        "captured",
+        "failed",
+        "partially_refunded",
+        "pending",
+        "refunded",
+        "settled"
+      ],
+      "status": "teleported",
+      "transaction_id": "T19"
+    },
+    "recommendation": "Enforce the state machine in one place (database constraint or domain service) and investigate how the illegal transition happened."
+  },
+  {
+    "fingerprint": "bb0d43589a451d0b",
+    "rule_id": "TG004",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T20",
+    "message": "Refund T20 targets T4, whose status 'failed' cannot be refunded.",
+    "evidence": {
+      "parent_id": "T4",
+      "parent_status": "failed",
+      "refundable_statuses": [
+        "captured",
+        "partially_refunded",
+        "refunded",
+        "settled"
+      ],
+      "transaction_id": "T20"
+    },
+    "recommendation": "Enforce the state machine in one place (database constraint or domain service) and investigate how the illegal transition happened."
+  },
+  {
+    "fingerprint": "f83fdddee6a748e8",
+    "rule_id": "TG005",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T21",
+    "message": "Transaction T21 is missing: currency, account.",
+    "evidence": {
+      "missing_fields": [
+        "currency",
+        "account"
+      ],
+      "transaction_id": "T21"
+    },
+    "recommendation": "Complete or cancel the transaction through the normal workflow and add NOT NULL and CHECK constraints; alert on transactions stuck in flight."
+  },
+  {
+    "fingerprint": "5d3fcca17ac9f760",
+    "rule_id": "TG005",
+    "module": "TransactionGuard",
+    "severity": "high",
+    "subject": "transaction:T24",
+    "message": "Transaction T24 has non-positive amount 0.00.",
+    "evidence": {
+      "amount": "0.00",
+      "transaction_id": "T24"
+    },
+    "recommendation": "Complete or cancel the transaction through the normal workflow and add NOT NULL and CHECK constraints; alert on transactions stuck in flight."
+  },
+  {
+    "fingerprint": "b9c9e13bec102d9f",
+    "rule_id": "WL002",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "wallet:W3",
+    "message": "Wallet W3 has negative balance -20.00",
+    "evidence": {
+      "balance": "-20.00",
+      "wallet_id": "W3"
+    },
+    "recommendation": "Check balance and debit inside one transaction with a row lock."
+  },
+  {
+    "fingerprint": "e3827b95f6c523ec",
+    "rule_id": "WL003",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "wallet_movement:M5",
+    "message": "Movement M5 references unknown wallet W404",
+    "evidence": {
+      "movement_id": "M5",
+      "wallet_id": "W404"
+    },
+    "recommendation": "Enforce a foreign key from movements to wallets and reject cross-currency movements that have no explicit FX conversion record."
+  },
+  {
+    "fingerprint": "0f77b687cdf9f88b",
+    "rule_id": "WL003",
+    "module": "InvariantGuard",
+    "severity": "high",
+    "subject": "wallet_movement:M6",
+    "message": "Movement M6 is in USD but wallet W4 is in EUR",
+    "evidence": {
+      "movement_currency": "USD",
+      "movement_id": "M6",
+      "wallet_currency": "EUR",
+      "wallet_id": "W4"
+    },
+    "recommendation": "Enforce a foreign key from movements to wallets and reject cross-currency movements that have no explicit FX conversion record."
+  },
+  {
+    "fingerprint": "ef36c7accfd5cb02",
+    "rule_id": "AC002",
+    "module": "InvariantGuard",
+    "severity": "medium",
+    "subject": "account:4000",
+    "message": "Income account 4000 has a net debit balance of 425.50 USD",
+    "evidence": {
+      "account": "4000",
+      "currency": "USD",
+      "net_debit_minus_credit": "425.50",
+      "type": "income"
+    },
+    "recommendation": "Review the account: a wrong-side balance often means a misposted entry."
+  },
+  {
+    "fingerprint": "acea907a74389e04",
+    "rule_id": "LG005",
+    "module": "LedgerGuard",
+    "severity": "medium",
+    "subject": "posting:E15-1",
+    "message": "Posting E15-1 debit 10.005 has 3 decimal place(s); USD allows 2.",
+    "evidence": {
+      "allowed_decimal_places": 2,
+      "amount": "10.005",
+      "currency": "USD",
+      "decimal_places": 3,
+      "posting_id": "E15-1",
+      "side": "debit"
+    },
+    "recommendation": "Round at the boundary where the amount is created, with an explicit and documented rounding mode, and store amounts in a fixed-scale decimal column."
+  },
+  {
+    "fingerprint": "1d46791c1fe0a23c",
+    "rule_id": "LG005",
+    "module": "LedgerGuard",
+    "severity": "medium",
+    "subject": "posting:E15-2",
+    "message": "Posting E15-2 credit 10.005 has 3 decimal place(s); USD allows 2.",
+    "evidence": {
+      "allowed_decimal_places": 2,
+      "amount": "10.005",
+      "currency": "USD",
+      "decimal_places": 3,
+      "posting_id": "E15-2",
+      "side": "credit"
+    },
+    "recommendation": "Round at the boundary where the amount is created, with an explicit and documented rounding mode, and store amounts in a fixed-scale decimal column."
+  },
+  {
+    "fingerprint": "9b18464801ea8a5c",
+    "rule_id": "LG005",
+    "module": "LedgerGuard",
+    "severity": "medium",
+    "subject": "posting:E16-1",
+    "message": "Posting E16-1 debit 100.5 has 1 decimal place(s); JPY allows 0.",
+    "evidence": {
+      "allowed_decimal_places": 0,
+      "amount": "100.5",
+      "currency": "JPY",
+      "decimal_places": 1,
+      "posting_id": "E16-1",
+      "side": "debit"
+    },
+    "recommendation": "Round at the boundary where the amount is created, with an explicit and documented rounding mode, and store amounts in a fixed-scale decimal column."
+  },
+  {
+    "fingerprint": "9948fe9743f77fc0",
+    "rule_id": "LG005",
+    "module": "LedgerGuard",
+    "severity": "medium",
+    "subject": "posting:E16-2",
+    "message": "Posting E16-2 credit 100.5 has 1 decimal place(s); JPY allows 0.",
+    "evidence": {
+      "allowed_decimal_places": 0,
+      "amount": "100.5",
+      "currency": "JPY",
+      "decimal_places": 1,
+      "posting_id": "E16-2",
+      "side": "credit"
+    },
+    "recommendation": "Round at the boundary where the amount is created, with an explicit and documented rounding mode, and store amounts in a fixed-scale decimal column."
+  },
+  {
+    "fingerprint": "ec29d2f6ab8edae0",
+    "rule_id": "TG005",
+    "module": "TransactionGuard",
+    "severity": "medium",
+    "subject": "transaction:T22",
+    "message": "Transaction T22 has been 'pending' for 3 days, 3:00:00, longer than 1 day, 0:00:00.",
+    "evidence": {
+      "as_of": "2026-01-15T12:00:00+00:00",
+      "created_at": "2026-01-12T09:00:00+00:00",
+      "max_in_flight_seconds": 86400,
+      "status": "pending",
+      "transaction_id": "T22"
+    },
+    "recommendation": "Complete or cancel the transaction through the normal workflow and add NOT NULL and CHECK constraints; alert on transactions stuck in flight."
+  }
+]
