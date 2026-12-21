@@ -1,4 +1,6 @@
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from openfinguard import Dataset, Engine, Finding, Limits, Rule, Severity, default_rules
 from openfinguard.engine import AuditReport
@@ -210,3 +212,44 @@ def test_dataset_tables_are_read_only():
         data.tables["t"][0]["a"] = 2  # type: ignore[index]
     with pytest.raises(TypeError):
         data.tables["u"] = ()  # type: ignore[index]
+
+
+class Endless(Rule):
+    id = "T-ENDLESS"
+
+    def check(self, dataset):
+        i = 0
+        while True:  # adversarial: a rule that never stops yielding
+            yield self.finding(f"s{i}", "m", severity=Severity.INFO)
+            i += 1
+
+
+def test_endless_rule_is_cut_at_the_cap_and_audit_is_incomplete():
+    report = Engine([Endless()], Limits(max_findings_per_rule=5)).run(Dataset.build())
+    assert len(report.findings) == 5
+    assert report.incomplete_reasons == ("findings_truncated",)
+
+
+@given(
+    severities=st.lists(st.sampled_from(list(Severity)), max_size=12),
+    cap=st.integers(min_value=1, max_value=12),
+    threshold=st.sampled_from(list(Severity)),
+)
+def test_status_is_never_pass_or_fail_when_findings_were_dropped(severities, cap, threshold):
+    from openfinguard.audit import status_of
+
+    class Mixed(Rule):
+        id = "T-MIXED"
+
+        def check(self, dataset):
+            for i, severity in enumerate(severities):
+                yield self.finding(f"s{i}", "m", severity=severity)
+
+    report = Engine([Mixed()], Limits(max_findings_per_rule=cap)).run(Dataset.build())
+    status = status_of(report, threshold)
+    if len(severities) > cap:
+        assert status == "incomplete"
+        assert len(report.findings) == cap
+    else:
+        worst = max(severities, default=None)
+        assert status == ("fail" if worst is not None and worst >= threshold else "pass")

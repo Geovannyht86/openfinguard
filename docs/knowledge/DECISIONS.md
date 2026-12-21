@@ -71,3 +71,17 @@ decisions, risks, demo findings) and merges them.
 ## D-015 Idempotency key scope is global by default
 `TG002` treats keys as globally unique; `IdempotencyRule(scope=("account",))`
 scopes them. The CLI does not expose scope yet (see PENDING).
+
+## D-016 Truncated audits are incomplete (fail-closed), exit 3 (OFG-002)
+A rule that reaches `max_findings_per_rule` makes `AuditReport.complete` false,
+status `incomplete` and exit code 3 at every `--fail-on`. Findings past the cap
+were never seen and a rule may emit several severities, so neither pass nor
+fail can be stated. Exit 3 was kept (no new code) because its contract is
+already "never treat as a pass"; the cause is in `incomplete_reasons`
+(`rule_error`, `findings_truncated`). Schema bumped to `openfinguard.report/v2`.
+
+## D-017 `decimal_places()` reads the representation, not arithmetic (OFG-002)
+Counts decimals from `Decimal.as_tuple()` (digits and exponent) minus trailing
+zeros. No `normalize()`, no context, so no `Inexact` for >80-digit coefficients
+and no dependence on the caller's global decimal context. Fix first proposed in
+PR #11 and merged into the OFG-002 branch.

@@ -109,13 +109,10 @@ def decimal_places(amount: Decimal) -> int:
     exponent = parts.exponent
     if not isinstance(exponent, int):
         raise MoneyError("amount must be finite")
-    if amount.is_zero() or exponent >= 0:
+    if amount.is_zero():
         return 0
-    trailing = 0
-    for digit in reversed(parts.digits):
-        if digit != 0:
-            break
-        trailing += 1
+    # Non-zero, so a non-zero digit exists; trailing zeros are not decimals.
+    trailing = next(i for i, digit in enumerate(reversed(parts.digits)) if digit)
     return max(0, -exponent - trailing)
 
 

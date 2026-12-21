@@ -2,7 +2,24 @@
 
 Read this first. Update it at the end of every work session.
 
-## Last session: OFG-001 (2026-12-21)
+## Last session: OFG-002 (2026-12-21)
+
+Branch `claude/project-thread-0oa4s1`, based on `ofg-001/foundation` (PR #1) with
+PR #11 (`ofg-001b/chatgpt-stabilization`) merged in, so neither line loses fixes.
+Its PR targets `ofg-001/foundation`. Nothing merged to `main`, nothing published.
+
+* OFG-002-01: a rule that hits `max_findings_per_rule` makes the audit
+  incomplete (exit 3, status `incomplete`, `incomplete_reasons`). Schema
+  `openfinguard.report/v2`. Decision D-016.
+* OFG-002-02: `money.decimal_places()` reads `as_tuple()`; no context, no
+  `Inexact`. Decision D-017. The fix came from PR #11; OFG-002 added the tests
+  and removed one redundant branch (equivalent mutants).
+* Evidence: `docs/reports/OFG-002.md`.
+
+Next: owner/Gerencia review of the OFG-002 PR; then PR #11 can be closed as
+included (or merged first: the OFG-002 diff then shrinks to its own commits).
+
+## Previous session: OFG-001 (2026-12-21)
 
 Built v0.1.0 from an empty repository on branch `ofg-001/foundation` and opened a
 pull request to `main` for the owner's review. Nothing merged, nothing published.

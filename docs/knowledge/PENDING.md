@@ -15,6 +15,7 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 | P-07 | Configurable state machine and idempotency scope from CLI/config | Only available from Python today. |
 | P-08 | More adapters (MySQL, SQLite) and CSV input | |
 | P-09 | Memory benchmark | Not measured yet. |
+| P-10 | Extend the mutation gate to `engine.py`, `audit.py`, `cli.py` | OFG-002 extended run: all mutants in the fail-closed logic killed; 135 survivors in renderers, timing and metadata (pre-existing). |
 
 ## Risks
 
@@ -28,3 +29,4 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 | R-06 | Read-only guarantee relies on PostgreSQL settings the server honours | Verified against PostgreSQL 16 in tests | Also recommend a SELECT-only role and a replica. |
 | R-07 | One equivalent mutant survives (`fmt` "f" vs "F") | Verified | Documented; gate threshold 0.98. |
 | R-08 | Mutation workers can crash on CI runners (2 "suspicious" mutants in one run) | Verified | One automatic re-run of suspicious mutants; the gate still fails if they stay unfinished. |
+| R-09 | Consumers of `openfinguard.report/v1` that only read `status` | Inferred | v2 only adds fields; a truncated audit now says `incomplete` (exit 3) instead of `pass`/`fail`. Documented in report-format.md and CHANGELOG. |
