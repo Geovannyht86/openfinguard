@@ -100,10 +100,18 @@ def currency_exponent(currency: str, overrides: dict[str, int] | None = None) ->
 
 def decimal_places(amount: Decimal) -> int:
     """Significant decimal places of ``amount`` (trailing zeros ignored)."""
-    exponent = amount.normalize(_EXACT).as_tuple().exponent
-    if not isinstance(exponent, int):  # only NaN/Infinity have a str exponent
+    parts = amount.as_tuple()
+    exponent = parts.exponent
+    if not isinstance(exponent, int):
         raise MoneyError("amount must be finite")
-    return max(0, -exponent)
+    if amount.is_zero() or exponent >= 0:
+        return 0
+    trailing = 0
+    for digit in reversed(parts.digits):
+        if digit != 0:
+            break
+        trailing += 1
+    return max(0, -exponent - trailing)
 
 
 def exceeds_precision(amount: Decimal, exponent: int) -> bool:
