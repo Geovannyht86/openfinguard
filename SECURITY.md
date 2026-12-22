@@ -6,7 +6,7 @@ OpenFinGuard inspects financial data, so security reports are taken seriously.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes |
+| 0.2.x (development) | yes |
 
 Before 1.0, only the latest minor release receives security fixes.
 

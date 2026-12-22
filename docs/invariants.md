@@ -50,6 +50,15 @@ positive_balance = RecordInvariant(
 )
 ```
 
+`requires=("a", "b")` needs every collection; `requires_any=("a", "b")` needs one.
+
+## Limits of the isolation
+
+An invariant that raises, or even calls `sys.exit()`, becomes a rule error and the
+audit is incomplete. That is error handling, **not a sandbox**: a Python file can read
+files, open connections, end the process with `os._exit()` or loop forever. Run only
+code you trust, and give the CI job a time limit (for example `timeout 10m openfinguard ...`).
+
 ## Running them
 
 From the CLI, put invariants in a Python file (module-level `Rule` objects are collected):
@@ -57,6 +66,9 @@ From the CLI, put invariants in a Python file (module-level `Rule` objects are c
 ```bash
 openfinguard audit --input books.json --invariants my_invariants.py
 ```
+
+Rules inside module-level lists (`RULES = [...]`) are collected too. A `Rule` class
+with an `id` that is never instantiated is an error, because it would silently not run.
 
 Loading a file **executes it**: only load invariant files you trust.
 See [examples/invariants/business_rules.py](../examples/invariants/business_rules.py).
@@ -78,6 +90,7 @@ Tables: `loans` (`id`, `principal`, `currency`, `status`, optional
 * `LN002` outstanding principal = principal - principal repaid; not negative,
   equal to the reported balance, zero for `closed` loans.
 * `LN003` every payment belongs to an existing loan.
+* `LN004` loan ids and payment ids are unique.
 
 ### Digital wallets (`WL`)
 
@@ -87,6 +100,7 @@ Tables: `wallets` (`id`, `currency`, `balance`, optional `allow_negative`) and
 * `WL001` stored balance = sum of movements.
 * `WL002` no negative balance unless `allow_negative` is true.
 * `WL003` movements reference an existing wallet in the same currency.
+* `WL004` wallet ids and movement ids are unique.
 
 ### Generic accounting (`AC`)
 

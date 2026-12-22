@@ -27,11 +27,11 @@ def select_rules(
     exclude: Iterable[str] = (),
 ) -> list[Rule]:
     """Filter rules by id or id prefix (``LG`` selects all LedgerGuard rules)."""
-    only = [o.strip().upper() for o in only if o.strip()]
-    exclude = [e.strip().upper() for e in exclude if e.strip()]
-    known = {r.id for r in rules}
+    only = [o.strip().casefold() for o in only if o.strip()]
+    exclude = [e.strip().casefold() for e in exclude if e.strip()]
+    known = {r.id.casefold() for r in rules}
     for pattern in [*only, *exclude]:
         if not any(rule_id.startswith(pattern) for rule_id in known):
             raise ValueError(f"no rule matches {pattern!r}")
-    selected = [r for r in rules if not only or any(r.id.startswith(o) for o in only)]
-    return [r for r in selected if not any(r.id.startswith(e) for e in exclude)]
+    selected = [r for r in rules if not only or any(r.id.casefold().startswith(o) for o in only)]
+    return [r for r in selected if not any(r.id.casefold().startswith(e) for e in exclude)]

@@ -11,7 +11,8 @@ pytest -m "not postgres and not packaging"   # fast inner loop
 | Unit + negative | `test_ledger.py`, `test_transaction.py`, `test_invariants.py`, `test_engine.py`, `test_loader.py`, `test_audit.py` | each rule finds its defect, passes clean data, and reports exact evidence |
 | Property-based (Hypothesis) | in the same files | random balanced entries never trigger balance rules; any perturbation does; exact mirrors are valid reversals; refund and state rules agree with plain arithmetic and the state machine; idempotency findings match key reuse |
 | Monetary precision | `test_money.py` | floats, NaN, exponent notation and separators are rejected; sums never round (the default 28-digit context would); ISO 4217 exponents |
-| Golden | `test_golden.py` + `tests/golden/demo_findings.json` | messages and evidence of all 40 demo findings are a reviewed contract |
+| Golden | `test_golden.py` + `tests/golden/demo_findings.json` | messages and evidence of all 46 demo findings are a reviewed contract |
+| Fail-closed | `test_fail_closed.py` | every case that used to pass by mistake (OFG-003): nothing checked, unreadable records, lost data, rules that exit, outputs that cannot be written |
 | Demo self-check | `test_demo.py` | every rule is exercised; clean books give zero findings; planted defects give exactly the expected findings |
 | CLI | `test_cli.py` | every command, exit code and error path, without tracebacks or secrets |
 | Security | `test_security.py`, `test_postgres.py` | redaction, identifier allow-list, SQL injection attempts, credentials refused in config, no write SQL in the package, read-only session, timeouts, row limits |

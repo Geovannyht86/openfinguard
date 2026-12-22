@@ -21,9 +21,7 @@ _RESET = "\033[0m"
 
 
 def status_of(report: AuditReport, fail_on: Severity) -> str:
-    if not report.complete:
-        return "incomplete"
-    return "fail" if report.fails(fail_on) else "pass"
+    return report.status(fail_on)
 
 
 def report_to_dict(report: AuditReport, fail_on: Severity = Severity.LOW) -> dict[str, Any]:
@@ -31,14 +29,16 @@ def report_to_dict(report: AuditReport, fail_on: Severity = Severity.LOW) -> dic
         "schema": REPORT_SCHEMA,
         "tool": {"name": "openfinguard", "version": report.tool_version},
         "generated_at": report.generated_at,
-        "status": status_of(report, fail_on),
-        "complete": report.complete,
-        "incomplete_reasons": list(report.incomplete_reasons),
+        "status": report.status(fail_on),
+        "complete": not report.incomplete_reasons_at(fail_on),
+        "incomplete_reasons": list(report.incomplete_reasons_at(fail_on)),
         "fail_on": fail_on.label,
         "dataset": {
             "source": report.dataset_source,
             "sha256": report.dataset_fingerprint,
             "records": report.record_count,
+            "unreadable_records": report.unreadable_records,
+            "currency_exponents": dict(sorted(report.currency_exponents.items())),
         },
         "summary": {
             "findings": len(report.findings),
@@ -142,7 +142,7 @@ def render_terminal(
     def paint(sev: Severity, text: str) -> str:
         return f"{_COLORS[sev]}{text}{_RESET}" if color else text
 
-    status = status_of(report, fail_on)
+    status = report.status(fail_on)
     source = _sanitize_terminal(report.dataset_source)
     out = [
         f"OpenFinGuard {report.tool_version} - audit of {source}",

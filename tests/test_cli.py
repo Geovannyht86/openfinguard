@@ -70,12 +70,19 @@ def test_audit_defective_fails_with_findings(defective_file):
     assert code == EXIT_FINDINGS
     data = json.loads(out)
     assert data["status"] == "fail"
-    assert data["summary"]["findings"] == 40
+    assert data["summary"]["findings"] == 46
 
 
 def test_fail_on_threshold(defective_file):
-    code, _, _ = cli("audit", "-i", str(defective_file), "--rules", "LG005", "--fail-on", "high")
+    # The demo has an unreadable transaction: without one, medium findings pass at "high".
+    doc = json.loads(defective_file.read_text())
+    doc["transactions"] = [t for t in doc["transactions"] if t["amount"] != "abc"]
+    readable = defective_file.with_name("readable.json")
+    readable.write_text(json.dumps(doc))
+    code, _, _ = cli("audit", "-i", str(readable), "--rules", "LG005", "--fail-on", "high")
     assert code == EXIT_OK  # LG005 findings are medium
+    code, _, _ = cli("audit", "-i", str(defective_file), "--rules", "LG005", "--fail-on", "high")
+    assert code == EXIT_INCOMPLETE
     code, _, _ = cli("audit", "-i", str(defective_file), "--rules", "LG005", "--fail-on", "medium")
     assert code == EXIT_FINDINGS
 
@@ -183,9 +190,9 @@ def test_demo_self_check_passes(tmp_path):
     target = tmp_path / "demo.json"
     code, out, err = cli("demo", "--format", "json", "--write-dataset", str(target))
     assert code == EXIT_OK, err
-    assert "40/40 planted defects detected" in err
+    assert "46/46 planted defects detected" in err
     assert "PASSED" in err
-    assert json.loads(out)["summary"]["findings"] == 40
+    assert json.loads(out)["summary"]["findings"] == 46
     assert json.loads(target.read_text())["transactions"]
 
 

@@ -6,7 +6,8 @@ Exit codes (stable, for CI/CD):
 0     audit complete, no finding at or above ``--fail-on``
 1     audit complete, findings at or above ``--fail-on``
 2     usage error or unreadable input / configuration
-3     audit incomplete: a rule crashed or hit its finding limit, or the DB failed
+3     audit incomplete: a rule crashed or hit its finding limit, nothing could be
+      checked, records were unreadable (and nothing else failed), or the DB failed
 ====  ===========================================================================
 """
 
@@ -16,7 +17,7 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
@@ -47,7 +48,7 @@ def _parser() -> argparse.ArgumentParser:
         description=(
             "Verify the financial, accounting and transactional integrity of data. "
             "Exit codes: 0 pass, 1 findings, 2 usage/input error, "
-            "3 audit incomplete (rule error or finding limit reached)."
+            "3 audit incomplete (never treat it as a pass)."
         ),
     )
     parser.add_argument("--version", action="version", version=f"openfinguard {__version__}")
@@ -129,10 +130,31 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _write(text: str, output: Path | None, stream: TextIO) -> None:
-    if output is None:
-        stream.write(text)
+    # Data may hold characters the target cannot encode (a lone surrogate, or anything
+    # outside a non-UTF-8 console). Show them as \\uXXXX instead of losing the report;
+    # in JSON that is the same string.
+    if output is not None:
+        output.write_bytes(text.encode("utf-8", "backslashreplace"))
         return
-    output.write_text(text, encoding="utf-8")
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    try:
+        text.encode(encoding)
+    except UnicodeEncodeError:
+        if text.startswith("{"):  # JSON has no \\UXXXXXXXX escape, so let json do it
+            text = json.dumps(json.loads(text), indent=2) + "\n"
+        text = text.encode(encoding, "backslashreplace").decode(encoding)
+    stream.write(text)
+
+
+def _check_output(output: Path | None, inputs: Iterable[Path | None]) -> None:
+    """Fail before the audit, not after it, and never overwrite what is being audited."""
+    if output is None:
+        return
+    if output.is_dir() or not output.parent.is_dir():
+        raise _UsageError(f"cannot write {output}: not a file in an existing directory")
+    for path in inputs:
+        if path is not None and path.exists() and output.exists() and output.samefile(path):
+            raise _UsageError(f"--output would overwrite the input file {path}")
 
 
 def _render(report: AuditReport, args: argparse.Namespace, stream: TextIO) -> None:
@@ -152,10 +174,11 @@ def _render(report: AuditReport, args: argparse.Namespace, stream: TextIO) -> No
     _write(text, args.output, stream)
 
 
+_EXIT_CODES = {"pass": EXIT_OK, "fail": EXIT_FINDINGS, "incomplete": EXIT_INCOMPLETE}
+
+
 def _exit_code(report: AuditReport, fail_on: Severity) -> int:
-    if not report.complete:
-        return EXIT_INCOMPLETE
-    return EXIT_FINDINGS if report.fails(fail_on) else EXIT_OK
+    return _EXIT_CODES[report.status(fail_on)]
 
 
 def _parse_as_of(text: str | None) -> datetime | None:
@@ -202,6 +225,7 @@ def _load(args: argparse.Namespace, limits: Limits) -> Dataset:
 def cmd_audit(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     fail_on = Severity.parse(args.fail_on)
     limits = _limits(args)
+    _check_output(args.output, [args.input, args.postgres, *args.invariants])
     rules = _build_rules(args)
     try:
         dataset = _load(args, limits)
@@ -269,6 +293,10 @@ def cmd_rules(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
 def cmd_demo(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     from openfinguard import demo  # noqa: PLC0415
 
+    _check_output(args.write_dataset, [])
+    _check_output(args.output, [])
+    if args.output is not None and args.output == args.write_dataset:
+        raise _UsageError("--output and --write-dataset must be different files")
     rules = default_rules(as_of=demo.DEMO_AS_OF)
     engine = Engine(rules)
     clean_doc, defective_doc = demo.clean_document(), demo.defective_document()

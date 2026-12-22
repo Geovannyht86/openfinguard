@@ -10,10 +10,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from openfinguard.cycles import find_cycles
 from openfinguard.engine import Rule
 from openfinguard.findings import Finding, Severity
 from openfinguard.model import Dataset, Transaction
-from openfinguard.money import ZERO, exact_sum, fmt
+from openfinguard.money import (
+    ZERO,
+    currency_exponent,
+    decimal_places,
+    exact_sum,
+    exceeds_precision,
+    fmt,
+    is_valid_currency,
+)
 
 MODULE = "TransactionGuard"
 
@@ -61,8 +70,17 @@ DEFAULT_STATE_MACHINE = StateMachine(
 )
 
 
+#: Unicode categories that are invisible in an identifier: control and format characters.
+_INVISIBLE = {"Cc", "Cf"}
+
+
 def _normalise_id(value: str) -> str:
-    return unicodedata.normalize("NFKC", value).strip().casefold()
+    visible = "".join(c for c in value if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFKC", visible).strip().casefold()
+
+
+def _is_refund(tx: Transaction) -> bool:
+    return tx.kind.strip().casefold() == "refund"
 
 
 class _TxRule(Rule):
@@ -103,9 +121,12 @@ class DuplicateTransactionRule(_TxRule):
                 )
 
 
-def _payload(tx: Transaction) -> tuple[str | None, ...]:
-    """The request content an idempotency key promises not to change."""
-    return (fmt(tx.amount), tx.currency, tx.account, tx.kind, tx.parent_id)
+def _payload(tx: Transaction) -> tuple[object, ...]:
+    """The request content an idempotency key promises not to change.
+
+    The amount is compared by value, so 10.0 and 10.00 are the same payload.
+    """
+    return (tx.amount, tx.currency, tx.account, tx.kind, tx.parent_id)
 
 
 class IdempotencyRule(_TxRule):
@@ -168,7 +189,7 @@ class IdentifierConsistencyRule(_TxRule):
     description = (
         "Identifiers are clean (no surrounding whitespace or control characters), do not "
         "collide after case and Unicode normalisation, and parent references point to an "
-        "existing transaction with the same currency and account."
+        "existing transaction with the same currency and account, without cycles."
     )
     recommendation = (
         "Normalise identifiers at the API boundary and enforce referential integrity "
@@ -181,7 +202,7 @@ class IdentifierConsistencyRule(_TxRule):
         for tx in dataset.transactions:
             by_id.setdefault(tx.id, tx)
             variants[_normalise_id(tx.id)].add(tx.id)
-            if tx.id != tx.id.strip() or any(unicodedata.category(c) == "Cc" for c in tx.id):
+            if tx.id != tx.id.strip() or any(unicodedata.category(c) in _INVISIBLE for c in tx.id):
                 yield self.finding(
                     f"transaction:{tx.id}",
                     f"Transaction id {tx.id!r} contains whitespace padding or control characters.",
@@ -229,6 +250,13 @@ class IdentifierConsistencyRule(_TxRule):
                             "parent_value": theirs,
                         },
                     )
+        for cycle in find_cycles({i: t.parent_id for i, t in by_id.items() if t.parent_id}):
+            yield self.finding(
+                f"transaction:{cycle[0]}",
+                f"Transactions are each other's parent in a cycle: "
+                f"{' -> '.join([*cycle, cycle[0]])}.",
+                {"transaction_id": cycle[0], "cycle": cycle},
+            )
 
 
 class StateConsistencyRule(_TxRule):
@@ -288,7 +316,7 @@ class StateConsistencyRule(_TxRule):
                         f"in {history[-1]!r}.",
                         {"transaction_id": tx.id, "status": tx.status, "history": list(history)},
                     )
-            if tx.kind == "refund" and tx.parent_id in by_id and tx.status not in m.void:
+            if _is_refund(tx) and tx.parent_id in by_id and tx.status not in m.void:
                 parent = by_id[tx.parent_id]
                 if parent.status not in m.refundable:
                     yield self.finding(
@@ -375,7 +403,8 @@ class RefundLimitRule(_TxRule):
     name = "Refund limit"
     severity = Severity.CRITICAL
     description = (
-        "Refunds of a payment (ignoring failed or cancelled ones) never exceed its amount."
+        "Refunds of a payment (ignoring failed or cancelled ones) use its currency and never "
+        "exceed its amount."
     )
     recommendation = (
         "Lock the parent payment while refunding and check the remaining refundable "
@@ -390,7 +419,7 @@ class RefundLimitRule(_TxRule):
         refunds: dict[str, list[Transaction]] = defaultdict(list)
         for tx in dataset.transactions:
             if (
-                tx.kind == "refund"
+                _is_refund(tx)
                 and tx.parent_id is not None
                 and tx.amount is not None
                 and tx.status not in self.machine.void
@@ -400,7 +429,24 @@ class RefundLimitRule(_TxRule):
             parent = by_id.get(parent_id)
             if parent is None or parent.amount is None:
                 continue
-            amounts: list[Decimal] = [c.amount for c in children if c.amount is not None]
+            # Amounts in different currencies cannot be added: report them, never ignore them.
+            foreign = [
+                c for c in children if parent.currency and c.currency not in (None, parent.currency)
+            ]
+            if foreign:
+                yield self.finding(
+                    f"transaction:{parent_id}",
+                    f"Refunds of {parent_id} use another currency than its {parent.currency}, so "
+                    "they cannot be checked against its amount.",
+                    {
+                        "transaction_id": parent_id,
+                        "currency": parent.currency,
+                        "refund_ids": sorted(c.id for c in foreign),
+                        "refund_currencies": sorted({str(c.currency) for c in foreign}),
+                    },
+                )
+            comparable = [c for c in children if c not in foreign]
+            amounts: list[Decimal] = [c.amount for c in comparable if c.amount is not None]
             refunded = exact_sum(amounts)
             if refunded > parent.amount:
                 yield self.finding(
@@ -411,7 +457,49 @@ class RefundLimitRule(_TxRule):
                         "transaction_id": parent_id,
                         "amount": fmt(parent.amount),
                         "refunded": fmt(refunded),
-                        "refund_ids": sorted(c.id for c in children),
+                        "refund_ids": sorted(c.id for c in comparable),
+                    },
+                )
+
+
+class TransactionPrecisionRule(_TxRule):
+    id = "TG007"
+    name = "Transaction money format"
+    severity = Severity.MEDIUM
+    description = (
+        "Transactions use a valid ISO 4217 currency code and no more decimal places than the "
+        "currency's minor unit allows (the check LG005 applies to postings)."
+    )
+    recommendation = (
+        "Validate the currency code and round, with a documented rounding mode, at the "
+        "boundary where the transaction is created."
+    )
+
+    def check(self, dataset: Dataset) -> Iterator[Finding]:
+        overrides = dict(dataset.currency_exponents)
+        for tx in dataset.transactions:
+            if tx.currency is None:
+                continue  # reported by TG005
+            if not is_valid_currency(tx.currency):
+                yield self.finding(
+                    f"transaction:{tx.id}",
+                    f"Transaction {tx.id} uses an invalid currency code {tx.currency!r}.",
+                    {"transaction_id": tx.id, "currency": tx.currency},
+                )
+                continue
+            allowed = currency_exponent(tx.currency, overrides)
+            if tx.amount is not None and exceeds_precision(tx.amount, allowed):
+                yield self.finding(
+                    f"transaction:{tx.id}",
+                    f"Transaction {tx.id} amount {fmt(tx.amount)} has "
+                    f"{decimal_places(tx.amount)} decimal place(s); {tx.currency} allows "
+                    f"{allowed}.",
+                    {
+                        "transaction_id": tx.id,
+                        "amount": fmt(tx.amount),
+                        "currency": tx.currency,
+                        "decimal_places": decimal_places(tx.amount),
+                        "allowed_decimal_places": allowed,
                     },
                 )
 
@@ -426,4 +514,5 @@ def transaction_rules(
         StateConsistencyRule(machine),
         IncompleteTransactionRule(as_of=as_of, machine=machine),
         RefundLimitRule(machine),
+        TransactionPrecisionRule(),
     ]

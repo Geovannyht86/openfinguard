@@ -25,6 +25,13 @@ class Crash(Rule):
         raise RuntimeError("db down")
 
 
+class Quiet(Rule):
+    id = "T-QUIET"
+
+    def check(self, dataset):
+        return []
+
+
 def report():
     return Engine([Evil(), Crash()]).run(Dataset.build(source="test"))
 
@@ -53,7 +60,7 @@ def test_json_report_structure():
 
 
 def test_status_values():
-    clean = Engine([]).run(Dataset.build())
+    clean = Engine([Quiet()]).run(Dataset.build())
     assert report_to_dict(clean)["status"] == "pass"
     assert report_to_dict(clean)["complete"] is True
     assert report_to_dict(clean)["incomplete_reasons"] == []
@@ -73,7 +80,7 @@ def test_markdown_escapes_data():
 
 
 def test_markdown_for_clean_report():
-    md = render_markdown(Engine([]).run(Dataset.build()))
+    md = render_markdown(Engine([Quiet()]).run(Dataset.build()))
     assert "No findings." in md
     assert "**Status:** PASS" in md
 

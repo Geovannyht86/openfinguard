@@ -171,3 +171,28 @@ def test_engine_and_guards_do_not_touch_databases():
             for name in names:
                 assert not name.startswith(("psycopg", "sqlite3", "sqlalchemy")), path
                 assert "adapters" not in name or path.name == "cli.py", path
+
+
+@pytest.mark.parametrize(
+    ("dsn", "secrets"),
+    [
+        ("postgresql://u:p@ssw0rd9@nohost.invalid/db", ["ssw0rd9", "p@ss"]),
+        ("host=localhost password=my secret99 dbname=x", ["secret99"]),
+        ("postgresql://u:top%zzsecret@h/db", ["zzsecret"]),
+        ("postgresql://u:sup3r/xyz9@nohost.invalid/db", ["sup3r", "xyz9"]),
+    ],
+)
+def test_malformed_dsn_never_leaks_the_password(dsn, secrets):
+    pytest.importorskip("psycopg")
+    from openfinguard.adapters.postgres import AdapterError, ReadOnlyPostgres
+
+    with pytest.raises(AdapterError) as err:
+        ReadOnlyPostgres(dsn, statement_timeout_ms=1000, connect_timeout_s=2)
+    for secret in secrets:
+        assert secret not in str(err.value)
+    assert err.value.__cause__ is None
+
+
+def test_redact_known_secrets_anywhere():
+    assert redact("host 'abc@x' and abc", ["abc"]) == "host '***@x' and ***"
+    assert redact("postgresql://u:a@b@h/db") == "postgresql://u:***@h/db"

@@ -2,7 +2,8 @@
 
 `openfinguard audit --input FILE` and `openfinguard validate FILE` read one JSON
 object. Every key is optional; unknown top-level keys are rejected so typos do
-not silently disable checks.
+not silently disable checks. A key repeated inside one object is rejected too,
+because JSON parsers would keep only the last value.
 
 ```json
 {
@@ -34,10 +35,11 @@ not silently disable checks.
 
 **postings** - `entry_id`, `account`, `currency` (required), `id` (defaults to
 `#<index>`), and either `debit` / `credit` or `side` (`debit`/`credit`) + `amount`.
+`side` cannot be combined with a non-zero `debit` or `credit`.
 Both `debit` and `credit` are kept, so a line carrying both is detected (`LG003`).
 
 **transactions** - `id` (required), `idempotency_key`, `amount`, `currency`,
-`status`, `account`, `kind` (default `payment`; `refund` enables refund checks),
+`status`, `account`, `kind` (default `payment`; `refund`, in any case, enables refund checks),
 `parent_id`, `created_at` (ISO 8601; naive times are treated as UTC),
 `status_history` (list, or a string such as `"pending>settled"`).
 
@@ -50,14 +52,15 @@ Both `debit` and `credit` are kept, so a line carrying both is detected (`LG003`
 Amounts must be exact: JSON numbers are read as decimals exactly as written
 (`0.1` stays `0.1`), and strings must be plain decimals such as `"-1250.75"`.
 `NaN`, `Infinity`, exponent notation (`"1e5"`), thousands separators (`"1,000"`)
-and decimal commas (`"12,50"`) are rejected.
+and decimal commas (`"12,50"`) are rejected, and so are amounts of more than 1,000 digits.
 
 ## Invalid records
 
 A record that cannot be read (missing required field, invalid amount, wrong
 type, string longer than 512 characters) is excluded from the other rules and
 reported as a `DQ001` finding. Excluding a record can cause follow-on findings
-(for example an entry left with a single line); fix the `DQ001` findings first.
+(for example an entry left with a single line); fix the `DQ001` findings first. An audit with unreadable records never passes: if
+nothing else fails, it is `incomplete` (exit 3), even when `DQ001` is excluded.
 
 Structural problems (not JSON, wrong shape, unknown keys, over the size or
 record limits) stop the command with exit code 2.

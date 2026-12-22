@@ -23,6 +23,16 @@ class DataQualityRule(Rule):
         "by the excluded record."
     )
 
+    def applies(self, dataset: Dataset) -> bool:
+        # Rows of extra tables are validated by the invariants that read them, not here.
+        return bool(
+            dataset.issues
+            or dataset.accounts
+            or dataset.entries
+            or dataset.postings
+            or dataset.transactions
+        )
+
     def check(self, dataset: Dataset) -> Iterator[Finding]:
         for issue in dataset.issues:
             label = issue.record_id if issue.record_id is not None else f"#{issue.index}"

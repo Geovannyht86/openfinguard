@@ -14,7 +14,7 @@ from decimal import Decimal
 
 from openfinguard.findings import Severity
 from openfinguard.invariants import FunctionInvariant, Violation, invariant
-from openfinguard.library._util import amount_field, text
+from openfinguard.library._util import amount_field, duplicate_ids, text
 from openfinguard.model import Dataset
 from openfinguard.money import ZERO, exact_sub, exact_sum, fmt
 
@@ -80,6 +80,7 @@ def no_negative_balance(ds: Dataset) -> Iterator[Violation]:
     for row in ds.tables["wallets"]:
         problems: list[Violation] = []
         balance = amount_field(row, "balance", f"wallet:{text(row, 'id')}", problems)
+        yield from problems
         if balance is not None and balance < ZERO and not _truthy(row.get("allow_negative")):
             yield Violation(
                 f"wallet:{text(row, 'id')}",
@@ -105,7 +106,7 @@ def movement_consistency(ds: Dataset) -> Iterator[Violation]:
         movement_id = text(row, "id")
         wallet_id = text(row, "wallet_id")
         subject = f"wallet_movement:{movement_id}"
-        wallet = wallets.get(wallet_id)
+        wallet = None if wallet_id is None else wallets.get(wallet_id)
         if wallet is None:
             yield Violation(
                 subject,
@@ -126,4 +127,23 @@ def movement_consistency(ds: Dataset) -> Iterator[Violation]:
             )
 
 
-RULES: list[FunctionInvariant] = [balance_reconciles, no_negative_balance, movement_consistency]
+@invariant(
+    "WL004",
+    name="Duplicate wallet records",
+    severity=Severity.CRITICAL,
+    description="Wallet ids and wallet movement ids are unique.",
+    recommendation=(
+        "Check whether the movement was applied twice; keep one record and add a unique constraint."
+    ),
+    requires_any=("wallets", "wallet_movements"),
+)
+def unique_wallet_records(ds: Dataset) -> Iterator[Violation]:
+    yield from duplicate_ids(ds, {"wallets": "wallet", "wallet_movements": "wallet_movement"})
+
+
+RULES: list[FunctionInvariant] = [
+    balance_reconciles,
+    no_negative_balance,
+    movement_consistency,
+    unique_wallet_records,
+]

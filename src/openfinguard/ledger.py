@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
 from decimal import Decimal
 
+from openfinguard.cycles import find_cycles
 from openfinguard.engine import Rule
 from openfinguard.findings import Finding, Severity
-from openfinguard.model import Dataset, Posting
+from openfinguard.model import Account, Dataset, Posting
 from openfinguard.money import (
     ZERO,
     currency_exponent,
@@ -236,7 +237,8 @@ class ReversalConsistencyRule(_LedgerRule):
     severity = Severity.HIGH
     description = (
         "A reversal references an existing entry other than itself, reverses it at most once, "
-        "and mirrors it exactly: same accounts and currencies with debits and credits swapped."
+        "mirrors it exactly (same accounts and currencies with debits and credits swapped), and "
+        "chains of reversals never form a cycle."
     )
     recommendation = (
         "Generate reversals from the original entry's lines instead of re-keying them, and "
@@ -296,6 +298,12 @@ class ReversalConsistencyRule(_LedgerRule):
                     f"Entry {target} is reversed {len(reversals)} times.",
                     {"entry_id": target, "reversed_by": sorted(reversals)},
                 )
+        for cycle in find_cycles({e.id: e.reverses for e in dataset.entries if e.reverses}):
+            yield self.finding(
+                f"entry:{cycle[0]}",
+                f"Entries reverse each other in a cycle: {' -> '.join([*cycle, cycle[0]])}.",
+                {"entry_id": cycle[0], "cycle": cycle},
+            )
 
 
 class TrialBalanceRule(_LedgerRule):
@@ -324,6 +332,72 @@ class TrialBalanceRule(_LedgerRule):
                 )
 
 
+class UniqueLedgerIdRule(_LedgerRule):
+    id = "LG008"
+    name = "Duplicate ledger records"
+    severity = Severity.CRITICAL
+    description = (
+        "Entry ids are unique, posting ids are unique within their entry, and the chart of "
+        "accounts has one consistent definition per account code and currency."
+    )
+    recommendation = (
+        "Find out whether the record was loaded or posted twice: a duplicated balanced entry "
+        "still balances but doubles the amounts. Remove the copy at the source and add a "
+        "unique constraint."
+    )
+
+    def check(self, dataset: Dataset) -> Iterator[Finding]:
+        for entry_id, times in sorted(Counter(e.id for e in dataset.entries).items()):
+            if times > 1:
+                yield self.finding(
+                    f"entry:{entry_id}",
+                    f"Entry id {entry_id} appears {times} times.",
+                    {"collection": "entries", "entry_id": entry_id, "occurrences": times},
+                )
+        copies: dict[tuple[str, str], list[Posting]] = defaultdict(list)
+        for p in dataset.postings:
+            copies[(p.entry_id, p.id)].append(p)
+        for (entry_id, posting_id), lines in sorted(copies.items()):
+            if len(lines) > 1:
+                # Compared by value: 10.0 and 10.00 are the same amount.
+                identical = len(set(lines)) == 1
+                yield self.finding(
+                    f"posting:{posting_id}",
+                    f"Posting {posting_id} appears {len(lines)} times in entry {entry_id} with "
+                    f"{'identical' if identical else 'different'} content.",
+                    {
+                        "collection": "postings",
+                        "posting_id": posting_id,
+                        "entry_id": entry_id,
+                        "occurrences": len(lines),
+                        "identical": identical,
+                        "debits": [fmt(p.debit) for p in lines],
+                        "credits": [fmt(p.credit) for p in lines],
+                    },
+                )
+        accounts: dict[str, list[Account]] = defaultdict(list)
+        for a in dataset.accounts:
+            accounts[a.code].append(a)
+        for code, rows in sorted(accounts.items()):
+            repeated = len({a.currency for a in rows}) < len(rows)
+            conflicting = len({(a.type, a.contra) for a in rows}) > 1
+            if repeated or conflicting:
+                yield self.finding(
+                    f"account:{code}",
+                    f"Account {code} is defined {len(rows)} times"
+                    f"{' with conflicting types' if conflicting else ''}.",
+                    {
+                        "collection": "accounts",
+                        "account": code,
+                        "occurrences": len(rows),
+                        "conflicting": conflicting,
+                        "types": [a.type for a in rows],
+                        "currencies": [a.currency for a in rows],
+                    },
+                    severity=Severity.HIGH,
+                )
+
+
 def ledger_rules() -> list[Rule]:
     return [
         DoubleEntryRule(),
@@ -333,4 +407,5 @@ def ledger_rules() -> list[Rule]:
         MonetaryPrecisionRule(),
         ReversalConsistencyRule(),
         TrialBalanceRule(),
+        UniqueLedgerIdRule(),
     ]

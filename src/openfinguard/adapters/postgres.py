@@ -7,6 +7,8 @@ Security properties (each one is covered by tests against a real server):
 * Every query is composed with :mod:`psycopg.sql` identifiers; table and column
   names also have to pass a strict identifier allow-list. Values (row limits,
   settings) are always bound parameters. The mapping file cannot contain SQL.
+* All tables are read in one ``REPEATABLE READ`` transaction, so concurrent
+  writes cannot make entries and postings disagree.
 * The DSN is read from an environment variable, never from the mapping file
   or the command line, and is redacted from every error message.
 * ``statement_timeout`` and a row limit bound the work done on the server;
@@ -17,7 +19,10 @@ Use a database role that only has ``SELECT`` on the audited tables.
 
 from __future__ import annotations
 
+import contextlib
+import itertools
 import os
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -225,10 +230,18 @@ class ReadOnlyPostgres:
                 connect_timeout=connect_timeout_s,
                 application_name="openfinguard",
             )
+        except self._psycopg.ProgrammingError:
+            # The parser quotes the part of the DSN it did not understand: maybe the password.
+            raise AdapterError(
+                "cannot connect: the connection string is not valid (details withheld because "
+                "they may contain the password); quote or percent-encode special characters"
+            ) from None
         except self._psycopg.Error as exc:
-            raise AdapterError(f"cannot connect: {safe_error_message(exc)}") from None
+            message = safe_error_message(exc, _dsn_secrets(dsn))
+            raise AdapterError(f"cannot connect: {message}") from None
         try:
             self.conn.read_only = True
+            self.conn.isolation_level = self._psycopg.IsolationLevel.REPEATABLE_READ
             with self.conn.cursor() as cur:
                 cur.execute(
                     "SELECT set_config('default_transaction_read_only', 'on', false), "
@@ -256,7 +269,8 @@ class ReadOnlyPostgres:
                 names = [d.name for d in cur.description or ()]
                 rows = [dict(zip(names, row, strict=True)) for row in cur.fetchall()]
         except self._psycopg.Error as exc:
-            self.conn.rollback()
+            with contextlib.suppress(self._psycopg.Error):  # the connection may be gone
+                self.conn.rollback()
             raise AdapterError(
                 f"cannot read {source.schema}.{source.table}: {safe_error_message(exc)}"
             ) from None
@@ -265,6 +279,13 @@ class ReadOnlyPostgres:
                 f"{source.schema}.{source.table} has more than {max_rows} rows; raise "
                 "connection.max_rows or audit a narrower view"
             )
+        # ORDER BY 1 leaves ties in any order; sort them so that the same data always gives
+        # the same dataset hash and finding fingerprints.
+        rows = [
+            row
+            for _, ties in itertools.groupby(rows, key=lambda r: next(iter(r.values())))
+            for row in sorted(ties, key=repr)
+        ]
         for row in rows:
             for key, value in row.items():
                 if isinstance(value, list):
@@ -272,10 +293,9 @@ class ReadOnlyPostgres:
         return rows
 
     def close(self) -> None:
-        try:
+        with contextlib.suppress(self._psycopg.Error):  # nothing to roll back if it is gone
             self.conn.rollback()
-        finally:
-            self.conn.close()
+        self.conn.close()
 
     def __enter__(self) -> ReadOnlyPostgres:
         return self
@@ -315,6 +335,16 @@ def load_from_postgres(
             else:
                 document["tables"][source.name] = rows
     return parse_dataset(document, limits=limits, source=f"postgresql:{_describe(dsn)}")
+
+
+def _dsn_secrets(dsn: str) -> set[str]:
+    """The password, and the pieces it splits into when a URL has it unencoded."""
+    secrets = {str(_import_psycopg().conninfo.conninfo_to_dict(dsn).get("password") or "")}
+    if "://" in dsn and "@" in dsn:
+        userinfo = dsn.split("://", 1)[1].rpartition("@")[0]
+        raw = userinfo.partition(":")[2]
+        secrets |= {raw, *re.split(r"[@/:?#]", raw)}
+    return {s for s in secrets if len(s) > 2}  # shorter ones would garble every message
 
 
 def _describe(dsn: str) -> str:

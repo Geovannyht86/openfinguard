@@ -21,7 +21,7 @@ from uuid import UUID
 
 from openfinguard.engine import Limits
 from openfinguard.model import Account, DataIssue, Dataset, JournalEntry, Posting, Transaction
-from openfinguard.money import ZERO, MoneyError, parse_amount
+from openfinguard.money import ZERO, MoneyError, is_valid_currency, parse_amount
 
 FORMAT_VERSION = 1
 _TOP_LEVEL = {
@@ -38,6 +38,16 @@ _TOP_LEVEL = {
 
 class InputError(ValueError):
     """The input cannot be read as an OpenFinGuard dataset at all."""
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """JSON parsers keep the last of two equal keys; here that would silently drop data."""
+    record = dict(pairs)
+    if len(record) != len(pairs):
+        seen: set[str] = set()
+        repeated = next(key for key, _ in pairs if key in seen or seen.add(key))  # type: ignore[func-returns-value]
+        raise InputError(f"duplicate key {repeated[:80]!r} in a JSON object")
+    return record
 
 
 class _RecordError(ValueError):
@@ -140,8 +150,12 @@ def _posting(r: _Reader, index: int) -> Posting:
         side = side.lower()
         if side not in {"debit", "credit"}:
             raise _RecordError("side", "must be 'debit' or 'credit'")
+        if r.amount("debit") or r.amount("credit"):
+            raise _RecordError("side", "cannot be combined with 'debit' or 'credit' amounts")
         debit, credit = (amount, ZERO) if side == "debit" else (ZERO, amount)
     else:
+        if r.record.get("amount") is not None and not (r.amount("debit") or r.amount("credit")):
+            raise _RecordError("side", "is required when 'amount' is given")
         debit = r.amount("debit", default=ZERO) or ZERO
         credit = r.amount("credit", default=ZERO) or ZERO
     return Posting(
@@ -220,10 +234,10 @@ def _exponents(raw: object) -> dict[str, int]:
     if raw is None:
         return {}
     if not isinstance(raw, Mapping) or not all(
-        isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 18
+        is_valid_currency(k) and isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 18
         for k, v in raw.items()
     ):
-        raise InputError("'currency_exponents' must map currency codes to integers 0..18")
+        raise InputError("'currency_exponents' must map currency codes like USD to integers 0..18")
     return dict(raw)
 
 
@@ -281,13 +295,22 @@ def load_dataset_file(path: str | Path, *, limits: Limits | None = None) -> Data
     try:
         with file.open("rb") as handle:
             raw = handle.read(limits.max_input_bytes + 1)
-        document = json.loads(raw, parse_float=Decimal, parse_constant=_reject_constant)
+        document = json.loads(
+            raw,
+            parse_float=Decimal,
+            parse_constant=_reject_constant,
+            object_pairs_hook=_unique_keys,
+        )
     except (OSError, UnicodeDecodeError) as exc:
         raise InputError(f"cannot read {file.name}: {exc}") from None
     except json.JSONDecodeError as exc:
         raise InputError(f"{file.name} is not valid JSON: {exc.msg} (line {exc.lineno})") from None
     except RecursionError:
         raise InputError(f"{file.name} is nested too deeply") from None
+    except InputError as exc:
+        raise InputError(f"{file.name}: {exc}") from None
+    except ValueError as exc:  # e.g. an integer with thousands of digits
+        raise InputError(f"{file.name} is not valid JSON: {exc}") from None
     return parse_dataset(document, limits=limits, source=f"file:{file.name}")
 
 

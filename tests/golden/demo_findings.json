@@ -54,19 +54,67 @@
     "recommendation": "Find the line with the wrong amount or side and correct it with an adjusting entry; never edit posted lines in place."
   },
   {
-    "fingerprint": "b9cdc1a4f788f5d9",
+    "fingerprint": "1ab09159289f439b",
     "rule_id": "LG007",
     "module": "LedgerGuard",
     "severity": "critical",
     "subject": "ledger:USD",
-    "message": "Ledger does not balance in USD: debits 12389.755 vs credits 12329.755.",
+    "message": "Ledger does not balance in USD: debits 12403.755 vs credits 12343.755.",
     "evidence": {
       "currency": "USD",
       "difference": "60.000",
-      "total_credit": "12329.755",
-      "total_debit": "12389.755"
+      "total_credit": "12343.755",
+      "total_debit": "12403.755"
     },
     "recommendation": "Run LG002 and LG004 to locate the unbalanced or orphan lines that cause the ledger-level difference."
+  },
+  {
+    "fingerprint": "3aa1e277a8a7cb9a",
+    "rule_id": "LG008",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "posting:E21-1",
+    "message": "Posting E21-1 appears 2 times in entry E21 with identical content.",
+    "evidence": {
+      "collection": "postings",
+      "credits": [
+        "0",
+        "0"
+      ],
+      "debits": [
+        "4.00",
+        "4.00"
+      ],
+      "entry_id": "E21",
+      "identical": true,
+      "occurrences": 2,
+      "posting_id": "E21-1"
+    },
+    "recommendation": "Find out whether the record was loaded or posted twice: a duplicated balanced entry still balances but doubles the amounts. Remove the copy at the source and add a unique constraint."
+  },
+  {
+    "fingerprint": "d1488f5a5166edc5",
+    "rule_id": "LG008",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "subject": "posting:E21-2",
+    "message": "Posting E21-2 appears 2 times in entry E21 with identical content.",
+    "evidence": {
+      "collection": "postings",
+      "credits": [
+        "4.00",
+        "4.00"
+      ],
+      "debits": [
+        "0",
+        "0"
+      ],
+      "entry_id": "E21",
+      "identical": true,
+      "occurrences": 2,
+      "posting_id": "E21-2"
+    },
+    "recommendation": "Find out whether the record was loaded or posted twice: a duplicated balanced entry still balances but doubles the amounts. Remove the copy at the source and add a unique constraint."
   },
   {
     "fingerprint": "08f18c4b227544db",
@@ -99,6 +147,20 @@
       "status": "closed"
     },
     "recommendation": "Recompute the balance from the payment history and correct it with an adjusting transaction; refund any overpayment."
+  },
+  {
+    "fingerprint": "50f4a17998c7d332",
+    "rule_id": "LN004",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "loan_payment:LP4",
+    "message": "Id LP4 appears 2 times in loan_payments",
+    "evidence": {
+      "id": "LP4",
+      "occurrences": 2,
+      "table": "loan_payments"
+    },
+    "recommendation": "Check whether the payment was applied twice; keep one record and add a unique constraint."
   },
   {
     "fingerprint": "e97411d29cb333bd",
@@ -191,6 +253,20 @@
       "wallet_id": "W2"
     },
     "recommendation": "Treat movements as the source of truth: recompute the balance, then find the write path that updated the balance without a movement (or vice versa)."
+  },
+  {
+    "fingerprint": "737506042a8e1df1",
+    "rule_id": "WL004",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "subject": "wallet_movement:M7",
+    "message": "Id M7 appears 2 times in wallet_movements",
+    "evidence": {
+      "id": "M7",
+      "occurrences": 2,
+      "table": "wallet_movements"
+    },
+    "recommendation": "Check whether the movement was applied twice; keep one record and add a unique constraint."
   },
   {
     "fingerprint": "99c8dde4c5e871b9",
@@ -341,6 +417,22 @@
     "evidence": {
       "entry_id": "E18",
       "reverses": "E404"
+    },
+    "recommendation": "Generate reversals from the original entry's lines instead of re-keying them, and enforce one reversal per entry with a unique constraint."
+  },
+  {
+    "fingerprint": "77e188a1575937d4",
+    "rule_id": "LG006",
+    "module": "LedgerGuard",
+    "severity": "high",
+    "subject": "entry:E22",
+    "message": "Entries reverse each other in a cycle: E22 -> E23 -> E22.",
+    "evidence": {
+      "cycle": [
+        "E22",
+        "E23"
+      ],
+      "entry_id": "E22"
     },
     "recommendation": "Generate reversals from the original entry's lines instead of re-keying them, and enforce one reversal per entry with a unique constraint."
   },
@@ -662,5 +754,21 @@
       "transaction_id": "T22"
     },
     "recommendation": "Complete or cancel the transaction through the normal workflow and add NOT NULL and CHECK constraints; alert on transactions stuck in flight."
+  },
+  {
+    "fingerprint": "3e390b28276876d8",
+    "rule_id": "TG007",
+    "module": "TransactionGuard",
+    "severity": "medium",
+    "subject": "transaction:T25",
+    "message": "Transaction T25 amount 10.005 has 3 decimal place(s); USD allows 2.",
+    "evidence": {
+      "allowed_decimal_places": 2,
+      "amount": "10.005",
+      "currency": "USD",
+      "decimal_places": 3,
+      "transaction_id": "T25"
+    },
+    "recommendation": "Validate the currency code and round, with a documented rounding mode, at the boundary where the transaction is created."
   }
 ]

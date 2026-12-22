@@ -33,6 +33,7 @@ from typing import Any
 from openfinguard.engine import Rule
 from openfinguard.findings import Finding, Severity
 from openfinguard.model import Dataset
+from openfinguard.security import safe_error_message
 
 MODULE = "InvariantGuard"
 
@@ -64,6 +65,7 @@ class FunctionInvariant(Rule):
         description: str = "",
         recommendation: str = "",
         requires: tuple[str, ...] = (),
+        requires_any: tuple[str, ...] = (),
     ) -> None:
         if not rule_id:
             raise ValueError("an invariant needs an id")
@@ -74,10 +76,13 @@ class FunctionInvariant(Rule):
         self.description = description or (func.__doc__ or "").strip()  # type: ignore[misc]
         self.recommendation = recommendation  # type: ignore[misc]
         self.requires = requires
+        self.requires_any = requires_any
         self.func = func
 
     def applies(self, dataset: Dataset) -> bool:
-        return all(_has_collection(dataset, name) for name in self.requires)
+        return all(_has_collection(dataset, name) for name in self.requires) and (
+            not self.requires_any or any(_has_collection(dataset, n) for n in self.requires_any)
+        )
 
     def check(self, dataset: Dataset) -> Iterator[Finding]:
         for violation in self.func(dataset):
@@ -104,12 +109,14 @@ def invariant(
     description: str = "",
     recommendation: str = "",
     requires: tuple[str, ...] = (),
+    requires_any: tuple[str, ...] = (),
 ) -> Callable[[Callable[[Dataset], Iterable[Violation]]], FunctionInvariant]:
     """Decorator that turns a generator function into a rule.
 
     ``requires`` lists the collections (``"transactions"``) or extra tables
     (``"loans"``) the invariant needs; without them it is reported as not
-    applicable rather than silently passing.
+    applicable rather than silently passing. ``requires_any`` is the same but one
+    of the names is enough.
     """
 
     def wrap(func: Callable[[Dataset], Iterable[Violation]]) -> FunctionInvariant:
@@ -121,6 +128,7 @@ def invariant(
             description=description,
             recommendation=recommendation,
             requires=requires,
+            requires_any=requires_any,
         )
 
     return wrap
@@ -211,9 +219,31 @@ def load_invariant_file(path: str | Path) -> list[Rule]:
     sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
+    except (Exception, SystemExit) as exc:  # sys.exit() here must not end the audit as a success
+        raise ValueError(f"cannot load {file.name}: {safe_error_message(exc)}") from exc
     finally:
         sys.modules.pop(module_name, None)
-    rules = [value for value in vars(module).values() if isinstance(value, Rule)]
+    # By identity: a rule bound to two names, or also listed in RULES, is one rule.
+    found: dict[int, Rule] = {}
+    for value in vars(module).values():
+        for item in value if isinstance(value, list | tuple) else (value,):
+            if isinstance(item, Rule):
+                found.setdefault(id(item), item)
+    rules = list(found.values())
+    forgotten = [
+        name
+        for name, value in vars(module).items()
+        if isinstance(value, type)
+        and issubclass(value, Rule)
+        and value.__module__ == module_name
+        and value.id
+        and not any(isinstance(rule, value) for rule in rules)
+    ]
+    if forgotten:
+        raise ValueError(
+            f"{file.name} defines rule classes that are never instantiated, so they would not "
+            f"run: {', '.join(forgotten)}. Add e.g. RULES = [{forgotten[0]}()]"
+        )
     if not rules:
         raise ValueError(f"{file} defines no invariants (no Rule instances at module level)")
     return rules

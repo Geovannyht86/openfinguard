@@ -7,7 +7,7 @@
 | 0 | audit complete, no finding at or above `--fail-on` |
 | 1 | audit complete, findings at or above `--fail-on` (`validate`: invalid records found) |
 | 2 | usage error, unreadable input or invalid configuration |
-| 3 | audit incomplete: a rule raised an exception, a rule hit `--max-findings-per-rule`, or the database failed |
+| 3 | audit incomplete: a rule raised an exception, a rule hit `--max-findings-per-rule`, no rule had anything to check, records were unreadable and nothing else failed, or the database failed |
 
 `--fail-on` accepts `info`, `low` (default), `medium`, `high`, `critical`.
 `openfinguard demo` exits 0 when its self-check passes and 3 when it does not.
@@ -23,7 +23,8 @@
   "complete": true,
   "incomplete_reasons": [],
   "fail_on": "low",
-  "dataset": {"source": "file:books.json", "sha256": "...", "records": 24},
+  "dataset": {"source": "file:books.json", "sha256": "...", "records": 24,
+              "unreadable_records": 0, "currency_exponents": {}},
   "summary": {
     "findings": 4,
     "by_severity": {"critical": 4, "high": 0, "medium": 0, "low": 0, "info": 0},
@@ -52,8 +53,15 @@
   whenever `complete` is `false`, whatever `fail_on` is: an incomplete audit is
   never a pass and never a plain fail.
 * `complete` is `false` when `incomplete_reasons` is not empty. Reasons:
-  `rule_error` (a rule raised; see `errors`) and `findings_truncated` (a rule
-  hit `--max-findings-per-rule`; see `summary.truncated_rules`). Both can appear.
+  * `rule_error`: a rule raised; see `errors`. Findings it reported before are kept.
+  * `findings_truncated`: a rule hit `--max-findings-per-rule`; see `summary.truncated_rules`.
+  * `nothing_checked`: no rule had data to inspect (empty data, a mistyped table
+    name, every rule excluded).
+  * `unreadable_records`: `dataset.unreadable_records` records were excluded and no
+    finding reaches `fail_on`. They were never checked, so the audit cannot pass. If
+    something does reach `fail_on`, the status is `fail`.
+* `dataset.currency_exponents` lists the precision overrides that came with the
+  data: they change what `LG005` and `TG007` accept.
 * Changes from `v1`: `complete` and `incomplete_reasons` were added, and a
   truncated audit now has status `incomplete` instead of `pass`/`fail`.
 * `dataset.sha256` is computed over a canonical serialisation of the parsed

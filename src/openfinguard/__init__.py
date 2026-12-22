@@ -21,7 +21,7 @@ from openfinguard.model import (
 )
 from openfinguard.registry import default_rules
 
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
 __all__ = [
     "Account",
