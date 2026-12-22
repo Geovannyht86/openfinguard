@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import time
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -112,6 +112,8 @@ class RuleRun:
     findings: int = 0
     truncated: bool = False
     seconds: float = 0.0
+    #: ``Rule.describe()``, so a report can explain what was checked.
+    rule: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +132,8 @@ class AuditReport:
     unreadable_records: int = 0
     #: Minor-unit overrides supplied with the data: they relax or tighten LG005/TG007.
     currency_exponents: Mapping[str, int] = field(default_factory=dict)
+    #: Input fields nothing reads, as ``collection.field``: often a mistyped name.
+    ignored_fields: tuple[str, ...] = ()
     disclaimer: str = field(
         default=(
             "OpenFinGuard reports automated integrity checks on the data it was given. "
@@ -241,7 +245,10 @@ class Engine:
             collected.append(item)
         return False
 
-    def run(self, dataset: Dataset) -> AuditReport:
+    def run(
+        self, dataset: Dataset, *, progress: Callable[[int, int, str], None] | None = None
+    ) -> AuditReport:
+        """Audit ``dataset``. ``progress(position, total, rule_id)`` is called before each rule."""
         from openfinguard import __version__  # noqa: PLC0415 - avoids an import cycle
 
         if dataset.record_count > self.limits.max_records:
@@ -253,14 +260,18 @@ class Engine:
         findings: list[Finding] = []
         runs: list[RuleRun] = []
         errors: list[RuleError] = []
-        for rule in self.rules:
+        for position, rule in enumerate(self.rules, start=1):
+            if progress is not None:
+                progress(position, len(self.rules), rule.id)
             start = time.perf_counter()
+            described: dict[str, str] = {}
             produced: list[Finding] = []
             truncated = False
             failed = False
             try:
+                described = rule.describe()
                 if not rule.applies(dataset):
-                    runs.append(RuleRun(rule.id, "not_applicable"))
+                    runs.append(RuleRun(rule.id, "not_applicable", rule=described))
                     continue
                 truncated = self._collect(rule.check(dataset), produced)
             except (Exception, SystemExit) as exc:  # a rule must not end the process
@@ -275,6 +286,7 @@ class Engine:
                     findings=len(produced),
                     truncated=truncated,
                     seconds=time.perf_counter() - start,
+                    rule=described,
                 )
             )
         findings.sort(key=lambda f: (-f.severity, f.rule_id, f.subject))
@@ -289,4 +301,5 @@ class Engine:
             errors=tuple(errors),
             unreadable_records=len(dataset.issues),
             currency_exponents=dict(dataset.currency_exponents),
+            ignored_fields=dataset.ignored_fields,
         )

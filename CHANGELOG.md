@@ -23,6 +23,19 @@ All notable changes to this project are documented here. The format follows
   A `Rule` class that is defined but never instantiated is an error, and rules
   inside module-level lists are collected.
 
+### Added (OFG-003, reports and CLI)
+
+- `--format html`: a self-contained offline report (no scripts, strict content security
+  policy, light and dark, printable, filter by severity).
+- `--lang es` for every report format and for `rules`. Evidence, fingerprints and exit
+  codes do not change with the language.
+- The terminal report groups findings by rule and ends with the verdict. **Its text layout
+  changed; scripts should read the JSON format.**
+- `dataset.ignored_fields` and notes in `validate`: fields and tables that nothing reads.
+- `language` in the JSON report, examples in `--help`, progress on stderr when it is a
+  terminal.
+- Markdown: a finding that contains a code fence can no longer close the evidence block.
+
 ### Added (OFG-003)
 
 - `LG008` duplicate ledger records, `TG007` transaction currency and precision,

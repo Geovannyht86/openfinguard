@@ -25,3 +25,6 @@ def test_rules_doc_is_up_to_date():
     out = io.StringIO()
     main(["rules", "--format", "markdown"], out=out)
     assert out.getvalue() in (ROOT / "docs" / "rules.md").read_text()
+    out = io.StringIO()
+    assert main(["rules", "--format", "markdown", "--lang", "es"], out=out) == 0
+    assert out.getvalue() in (ROOT / "docs" / "rules.es.md").read_text()

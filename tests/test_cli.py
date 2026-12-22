@@ -298,3 +298,72 @@ def test_cap_equal_to_largest_rule_is_complete(defective_file):
 def test_clean_audit_with_tiny_cap_still_passes(clean_file):
     code, out, _ = cli("audit", "-i", str(clean_file), "--max-findings-per-rule", "1")
     assert code == EXIT_OK, out
+
+
+def test_html_report_in_spanish(defective_file, tmp_path):
+    target = tmp_path / "informe.html"
+    code, out, _ = cli(
+        "audit", "-i", str(defective_file), "--format", "html", "--lang", "es", "-o", str(target)
+    )
+    assert (code, out) == (EXIT_FINDINGS, "")
+    text = target.read_text(encoding="utf-8")
+    assert text.startswith("<!DOCTYPE html>")
+    assert "NO APROBADA" in text
+
+
+def test_rules_in_spanish():
+    code, out, _ = cli("rules", "--lang", "es", "--format", "markdown")
+    assert code == EXIT_OK
+    assert out.startswith("| Regla | Módulo | Severidad | Nombre | Qué revisa |")
+    assert "| LG001 | LedgerGuard | high | Partida doble |" in out
+
+
+def test_validate_reports_names_nothing_reads(tmp_path):
+    data = tmp_path / "d.json"
+    data.write_text(
+        json.dumps(
+            {
+                "transactions": [{"id": "T1", "idempotancy_key": "K"}],
+                "tables": {"wallets": [], "invoices": []},
+            }
+        )
+    )
+    code, out, _ = cli("validate", str(data))
+    assert code == EXIT_OK
+    assert "field 'transactions.idempotancy_key' is not used by any check" in out
+    assert "no built-in rule reads table 'invoices'" in out
+    assert "reads table 'wallets'" not in out
+    _, out, _ = cli("validate", str(data), "--format", "json")
+    payload = json.loads(out)
+    assert payload["ignored_fields"] == ["transactions.idempotancy_key"]
+    assert payload["tables_without_built_in_rules"] == ["invoices"]
+    _, out, _ = cli("audit", "-i", str(data))
+    assert "Fields not used by any check: transactions.idempotancy_key" in out
+
+
+def test_terminal_groups_findings_and_ends_with_the_verdict(defective_file):
+    _, out, _ = cli("audit", "-i", str(defective_file), "--rules", "LG002")
+    assert out.count("never edit posted lines in place") == 1
+    assert "[CRITICAL] LG002 Balanced entry (2)" in out
+    assert "  Critical      2" in out
+    assert out.splitlines()[-2] == "Result: FAIL (fails on low and above)"
+
+
+def test_progress_only_for_people(clean_file):
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    err = Terminal()
+    assert main(["audit", "-i", str(clean_file)], out=io.StringIO(), err=err) == EXIT_OK
+    assert "checking 1/26 DQ001" in err.getvalue()
+    assert err.getvalue().endswith("\r\033[K")
+    _, _, quiet = cli("audit", "-i", str(clean_file))
+    assert quiet == ""
+
+
+@pytest.mark.parametrize("command", [["--help"], ["audit", "--help"]])
+def test_help_has_examples(command, capsys):
+    assert main(command) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "examples:\n  openfinguard " in out

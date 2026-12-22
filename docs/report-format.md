@@ -19,12 +19,13 @@
   "schema": "openfinguard.report/v2",
   "tool": {"name": "openfinguard", "version": "0.1.0"},
   "generated_at": "2026-12-21T12:00:00+00:00",
+  "language": "en",
   "status": "fail",
   "complete": true,
   "incomplete_reasons": [],
   "fail_on": "low",
   "dataset": {"source": "file:books.json", "sha256": "...", "records": 24,
-              "unreadable_records": 0, "currency_exponents": {}},
+              "unreadable_records": 0, "currency_exponents": {}, "ignored_fields": []},
   "summary": {
     "findings": 4,
     "by_severity": {"critical": 4, "high": 0, "medium": 0, "low": 0, "info": 0},
@@ -62,6 +63,11 @@
     something does reach `fail_on`, the status is `fail`.
 * `dataset.currency_exponents` lists the precision overrides that came with the
   data: they change what `LG005` and `TG007` accept.
+* `dataset.ignored_fields` lists input fields that no check reads (`collection.field`, at
+  most 100). They are usually harmless extras, but a mistyped `idempotency_key` or
+  `status_history` shows up here instead of silently disabling a check.
+* `language` is the language of `message`, `recommendation` and `disclaimer` only. Rule
+  ids, statuses, severities, evidence and fingerprints are identical in every language.
 * Changes from `v1`: `complete` and `incomplete_reasons` were added, and a
   truncated audit now has status `incomplete` instead of `pass`/`fail`.
 * `dataset.sha256` is computed over a canonical serialisation of the parsed
@@ -76,3 +82,22 @@ A rule's `status` is `passed`, `failed`, `not_applicable` (the dataset has no
 data for it, e.g. no `loans` table) or `error`. A rule with `truncated: true`
 reported only the first `findings` problems it found and makes the whole audit
 incomplete.
+
+## HTML report
+
+`--format html` writes one self-contained page for reading, printing or attaching to a
+review. It holds the verdict and its reasons, severity counts, errors, facts about the
+input, every finding with its evidence, and the list of rules with what each one checked.
+
+* It opens offline: no script, no external font, image, style sheet or request. A
+  `Content-Security-Policy` allows only the page's own style sheet, by hash.
+* Everything that comes from the data is escaped, and control or invisible characters are
+  shown as `\uXXXX`.
+* Filters by severity and the light/dark choice use only CSS. Printing always includes
+  every finding, whatever filter is active.
+* It is a rendering of the same report: use JSON for automation.
+
+## Languages
+
+`--lang es` writes any format in Spanish. Messages are rebuilt from the evidence, so they
+state the same facts. Text from your own invariants is shown as you wrote it.

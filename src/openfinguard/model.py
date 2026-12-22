@@ -111,6 +111,8 @@ class Dataset:
     issues: tuple[DataIssue, ...] = ()
     currency_exponents: Mapping[str, int] = field(default_factory=lambda: MappingProxyType({}))
     source: str = "memory"
+    #: Fields present in the input that no check reads, as ``collection.field``.
+    ignored_fields: tuple[str, ...] = ()
 
     @classmethod
     def build(
@@ -124,6 +126,7 @@ class Dataset:
         issues: list[DataIssue] | tuple[DataIssue, ...] = (),
         currency_exponents: Mapping[str, int] | None = None,
         source: str = "memory",
+        ignored_fields: tuple[str, ...] = (),
     ) -> Dataset:
         return cls(
             accounts=tuple(accounts),
@@ -134,6 +137,7 @@ class Dataset:
             issues=tuple(issues),
             currency_exponents=MappingProxyType(dict(currency_exponents or {})),
             source=source,
+            ignored_fields=ignored_fields,
         )
 
     @property
