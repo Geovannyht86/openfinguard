@@ -12,7 +12,7 @@ body:
     attributes:
       label: OpenFinGuard version
       description: Output of `openfinguard --version`
-      placeholder: openfinguard 0.1.0
+      placeholder: openfinguard 0.2.0.dev0
     validations:
       required: true
   - type: input

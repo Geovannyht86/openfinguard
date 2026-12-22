@@ -1,84 +1,90 @@
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="72" height="72" alt="">
+
 # OpenFinGuard
 
-[Español](README.es.md)
+**Financial integrity you can verify.**
 
-Open-source framework for verifying the **financial, accounting and transactional
-integrity** of applications and databases.
+[Español](README.es.md) · [Documentation](docs/README.md) · [Rules](docs/rules.md) · [Changelog](CHANGELOG.md)
 
-OpenFinGuard reads your data (a JSON export or a PostgreSQL database, strictly
-read-only), runs integrity rules over it, and produces a report in which every
-finding names the rule, the severity, the exact evidence and a recommendation.
-Exit codes make it usable as a CI/CD gate.
+</div>
 
-> **Status: alpha (v0.1.0).** APIs and the report schema may still change.
-> OpenFinGuard runs automated checks on the data it is given. It is **not** a
-> financial audit, an accounting opinion or a regulatory certification, and a
-> clean report does not mean a system is correct or compliant.
+OpenFinGuard checks that ledgers, transactions, loans and wallets add up. It reads your data
+(JSON, CSV or PostgreSQL, always read-only), runs 26 integrity rules and your own, and writes
+a report in which every finding shows the rule, the severity, the exact evidence and what to
+do. Exit codes make it a gate for CI/CD.
 
-## What it checks
+![HTML report: FAIL, 46 findings in 120 records, with a table of findings by severity](docs/assets/report-en.png)
 
-| Module | Rules | Examples of what is detected |
-|---|---|---|
-| **LedgerGuard** | `LG001`-`LG007` | entries that are not double entry, debits != credits per entry and currency, lines with both or neither side, orphan postings, excess decimal places for the currency (ISO 4217), reversals that do not mirror the original or reverse twice, ledger-level trial balance |
-| **TransactionGuard** | `TG001`-`TG006` | duplicate ids, idempotency keys reused with another payload or executed twice, dirty or colliding identifiers, missing parents, illegal state transitions, incomplete or stale transactions, refunds above the original amount |
-| **InvariantGuard** | your own + `LN`, `WL`, `AC` packs | an engine for custom invariants (`@invariant`, `RecordInvariant`), plus ready-made packs for loans, digital wallets and generic accounting (accounting equation, normal balances) |
-| **AuditGuard** | - | reports as terminal text, JSON (`openfinguard.report/v2`) and Markdown, with a dataset SHA-256 and a fingerprint per finding |
-| Core | `DQ001` | records that cannot be read (e.g. `"12,50"` as an amount or a binary float) are reported, never silently dropped |
+> **Status: alpha, 0.2.0 in development. Not on PyPI yet.** APIs and the report schema may
+> still change. OpenFinGuard runs automated checks on the data it is given. It is **not** a
+> financial audit, an accounting opinion or a regulatory certification, and a clean report
+> does not mean that a system is correct or compliant.
 
-Run `openfinguard rules` for the full list, or see [docs/rules.md](docs/rules.md).
+## Try it in two minutes
 
-## Install
-
-Not yet published on PyPI (the name `openfinguard` was free on PyPI when v0.1.0 was prepared).
-Install from source:
+Python 3.12 or newer. The core has no dependencies and works offline.
 
 ```bash
 git clone https://github.com/Geovannyht86/openfinguard.git
 cd openfinguard
-pip install .                 # core: no runtime dependencies
-pip install ".[postgres]"     # adds the read-only PostgreSQL adapter (psycopg 3)
+pip install .
+
+openfinguard demo                                   # synthetic books with 46 planted defects
+openfinguard demo --format html --output demo.html  # the report shown above
 ```
 
-Python 3.12 or newer is required.
+`demo` also checks itself: it exits 0 only if it finds every planted defect and nothing in
+the clean version of the same books.
 
-## Quick start
+Now a small shop with two typical problems, an invoice booked with the wrong tax and a
+checkout charged twice:
 
 ```bash
-openfinguard demo
+openfinguard audit --input examples/datasets/shop_csv
 ```
 
-`demo` audits built-in synthetic books that contain 40 planted defects, prints
-the report and self-checks that every planted defect was found and that the
-clean version of the same books has no findings. It exits `0` when the
-self-check passes.
+![Finding LG002: entry JE-1003 is unbalanced by 0.45 EUR, with its evidence and recommendation](docs/assets/finding-en.png)
 
-Audit a JSON dataset:
+**Where to go next**
+
+| You are | Start with |
+|---|---|
+| A developer adding checks to a system | [Quick start for developers](docs/quickstart-developers.md) |
+| Responsible for control, accounting or audit | [Quick start for control and audit](docs/quickstart-control.md) |
+
+## What it checks
+
+| Module | Rules | Examples of what it detects |
+|---|---|---|
+| **LedgerGuard** | `LG001`-`LG008` | entries where debits and credits differ, lines with both sides or none, orphan and duplicate postings, more decimals than the currency allows, reversals that do not mirror the original, a ledger that does not balance |
+| **TransactionGuard** | `TG001`-`TG007` | duplicate transactions, a retried request charged twice, missing parents, illegal status changes, stale payments, refunds above the original amount |
+| **InvariantGuard** | `LN`, `WL`, `AC` and yours | loans whose principal does not match the payments, wallets whose balance differs from their movements, a broken accounting equation, and any rule you write in Python |
+| **AuditGuard** | - | HTML, terminal, JSON, Markdown and SARIF reports, in English or Spanish, with the SHA-256 of the data and a fingerprint per finding |
+| Core | `DQ001` | records that cannot be read are reported, never silently dropped |
+
+## Three verdicts, never a silent pass
+
+| Result | Exit code | Meaning |
+|---|---:|---|
+| `PASS` | 0 | every rule that applied ran to the end and nothing reached `--fail-on` (default `low`) |
+| `FAIL` | 1 | at least one finding at or above `--fail-on` |
+| usage error | 2 | unreadable input or invalid configuration; nothing was audited |
+| `INCOMPLETE` | 3 | a rule crashed or hit its limit, nothing could be checked, records were unreadable, or the database failed. **Never treat it as a pass** |
+
+## Common uses
 
 ```bash
-openfinguard validate examples/datasets/ecommerce_payments.json
-openfinguard audit --input examples/datasets/ecommerce_payments.json
-openfinguard audit --input books.json --format markdown --output report.md --fail-on high
-```
+openfinguard audit -i books.json --format html --lang es -o informe.html
+openfinguard audit -i exports/ --config openfinguard.toml     # accepted findings, with expiry
+openfinguard audit -i books.json --invariants my_rules.py     # runs the file: trusted code only
 
-Audit PostgreSQL (the DSN is read from an environment variable, never from a file or the command line):
-
-```bash
 export OPENFINGUARD_DSN="host=db.internal dbname=ledger user=ofg_auditor"
-openfinguard audit --postgres examples/postgres/mapping.toml --format json
+openfinguard audit --postgres mapping.toml --format json -o report.json
 ```
 
-See [docs/postgresql.md](docs/postgresql.md) for the mapping format and the security model.
-
-### Exit codes
-
-| Code | Meaning |
-|---:|---|
-| 0 | audit complete, no finding at or above `--fail-on` (default `low`; `info` never fails) |
-| 1 | audit complete, findings at or above `--fail-on` |
-| 2 | usage error, unreadable input or invalid configuration |
-| 3 | audit incomplete: a rule crashed, a rule hit `--max-findings-per-rule` (unseen findings may exist), or the database failed. Never treat this as a pass |
-
-## Use it as a library
+As a library:
 
 ```python
 from decimal import Decimal
@@ -119,29 +125,26 @@ report = Engine([*default_rules(), suspense_is_empty]).run(books)
 print(render_json(report))
 ```
 
-More: [docs/invariants.md](docs/invariants.md) and [examples/](examples/).
-
 ## Design principles
 
-* **Exact money.** Amounts are `decimal.Decimal`. Binary floats, `NaN`,
-  `Infinity` and exponent notation are rejected; totals are computed in a
-  context that raises instead of rounding.
-* **Read-only.** The engine never writes. The PostgreSQL adapter forces a
-  read-only session, verifies it, and only issues `SELECT`s composed from
-  validated identifiers.
-* **No silent results.** Crashing rules, and rules that hit their finding
-  limit, make the audit *incomplete* (exit 3, fail-closed); unreadable records
-  are findings; a row limit stops the audit instead of truncating it.
-* **Reproducible evidence.** Each finding carries the values used to decide it
-  and a stable fingerprint; each report carries the SHA-256 of the dataset.
-* **No services required.** The core has zero runtime dependencies and runs
-  fully offline.
+* **Exact money.** Amounts are `decimal.Decimal`. Binary floats, `NaN` and exponent notation
+  are rejected, and totals are computed in a context that raises instead of rounding.
+* **Read-only.** The PostgreSQL session is forced read-only and verified before reading.
+  Queries are built from validated identifiers and bound parameters; there is no free SQL.
+* **Fail closed.** What was not checked is said, and it is never a pass.
+* **Reproducible evidence.** The same data gives the same hash, findings and fingerprints.
+* **Private by design.** No telemetry, no services, no network access except your own
+  database. The HTML report has no scripts and opens offline.
+
+## Known limits
+
+Data must fit in memory (about 400 MiB for 500,000 records in
+[our measurement](docs/performance.md)). PostgreSQL is the only database adapter. It checks
+the data you give it: a transaction missing from both the export and the ledger is invisible.
 
 ## Project
 
-* Documentation: [docs/](docs/) - rules, data format, PostgreSQL, invariants, testing.
-* Roadmap: [ROADMAP.md](ROADMAP.md) - Changelog: [CHANGELOG.md](CHANGELOG.md)
-* Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) - Security: [SECURITY.md](SECURITY.md)
-* Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+[Code of conduct](CODE_OF_CONDUCT.md) · [How it is tested](docs/testing.md)
 
 OpenFinGuard is an independent project, licensed under the [Apache License 2.0](LICENSE).

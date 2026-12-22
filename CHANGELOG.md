@@ -23,6 +23,11 @@ All notable changes to this project are documented here. The format follows
   A `Rule` class that is defined but never instantiated is an error, and rules
   inside module-level lists are collected.
 
+### Documentation (OFG-003)
+
+- New READMEs in English and Spanish, quick starts for developers and for control and audit
+  owners in both languages, API reference, troubleshooting, logo and report screenshots.
+
 ### Added (OFG-003, integrations)
 
 - `--config FILE.toml`: state machine, idempotency scope, time in flight, and

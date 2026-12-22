@@ -2,7 +2,28 @@
 
 Read this first. Update it at the end of every work session.
 
-## Last session: OFG-002 (2026-12-21)
+## Last session: OFG-003 (2026-12-22)
+
+Four stacked **draft** pull requests, in merge order. Nothing merged or published.
+
+| PR | Branch | Base | Content |
+|---|---|---|---|
+| #13 | `ofg-003/1-fail-closed` | `claude/project-thread-0oa4s1` (PR #12) | fail-closed verdicts, duplicates, PostgreSQL errors, wider mutation gate |
+| #14 | `ofg-003/2-html-cli-i18n` | #13 | HTML report, Spanish, CLI |
+| #15 | `ofg-003/3-integrations` | #14 | suppressions, policy, filters, CSV, SARIF, performance |
+| see list | `ofg-003/4-docs-brand` | #15 | READMEs, quick starts, API, troubleshooting, knowledge |
+
+Evidence: `docs/reports/OFG-003.md`. Decisions: D-018 to D-025. Pending: `PENDING.md`.
+
+Next exact action: the owner reviews and merges #12 (which contains #11, so close #11 without
+merging it), then #1, then #13, #14, #15 and the documentation one. After each merge, change
+the base of the next pull request before deleting the branch. Then decide P-14, P-15 and P-01.
+
+Gotchas: `mutmut` gives "suspicious" mutants when a worker crashes; retry only those, as CI
+does. PostgreSQL with `trust` authentication makes the bad-credentials test fail: use a
+password. HTML changes need a look in a real browser, not only the tests.
+
+## Previous session: OFG-002 (2026-12-21)
 
 Branch `claude/project-thread-0oa4s1`, based on `ofg-001/foundation` (PR #1) with
 PR #11 (`ofg-001b/chatgpt-stabilization`) merged in, so neither line loses fixes.
@@ -19,7 +40,7 @@ Its PR targets `ofg-001/foundation`. Nothing merged to `main`, nothing published
 Next: owner/Gerencia review of the OFG-002 PR; then PR #11 can be closed as
 included (or merged first: the OFG-002 diff then shrinks to its own commits).
 
-## Previous session: OFG-001 (2026-12-21)
+## Earlier session: OFG-001 (2026-12-21)
 
 Built v0.1.0 from an empty repository on branch `ofg-001/foundation` and opened a
 pull request to `main` for the owner's review. Nothing merged, nothing published.
