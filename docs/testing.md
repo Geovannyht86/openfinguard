@@ -35,7 +35,8 @@ pytest tests/test_postgres.py
 
 ## Mutation testing
 
-Critical financial controls (`money.py`, `ledger.py`, `transaction.py`) are
+The code that decides a verdict (`money.py`, `ledger.py`, `transaction.py`,
+`cycles.py`, `quality.py`, `engine.py`) and the redaction code (`security.py`) are
 mutation-tested with [mutmut](https://github.com/boxed/mutmut):
 
 ```bash
@@ -47,10 +48,20 @@ CI re-runs `suspicious` mutants (worker crashed outside the tests) once before t
 The gate fails if no mutant was checked, if any mutant is not in a final state
 (timeout, suspicious, not checked), or if the kill rate is below the minimum.
 
-Result recorded for v0.1.0 (2026-12-21): **873 mutants, 872 killed, 1 survived
-(99.89%)**. The survivor is an equivalent mutant: `format(amount, "f")` ->
-`format(amount, "F")` in `money.fmt`; the two only differ for `NaN`/`Infinity`,
-which `fmt` never receives.
+Result recorded on 2026-12-22 (scope extended to `engine`, `quality`, `security` and
+`cycles`): **1419 mutants, 1416 killed, 3 survived (99.79%), none inconclusive**.
+
+| Survivor | Kind |
+|---|---|
+| `money.fmt`: `format(amount, "f")` -> `"F"` | equivalent: they differ only for `NaN`/`Infinity`, which `fmt` never receives |
+| `Engine.run`: `failed = False` -> `None` | equivalent: the value is only used as a condition |
+| `Engine.__init__`: separator between names in an error message | cosmetic, not covered |
+
+The first run with the extended scope scored 95.43% (61 survivors, 4 inconclusive) and
+failed the gate. The survivors led to `tests/test_verdict_details.py`; the inconclusive
+ones were infinite loops in `find_cycles`, now written so that it cannot loop.
+
+For v0.1.0 the scope was three modules: 873 mutants, 872 killed (99.89%).
 
 The first mutation run (before strengthening the tests) killed 626 of 889
 mutants; most survivors changed messages and evidence keys, which led to the

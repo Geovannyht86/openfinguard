@@ -11,17 +11,16 @@ def find_cycles(references: Mapping[str, str]) -> list[list[str]]:
     Linear in the number of references; the result does not depend on input order.
     """
     cycles = []
-    visited: set[str] = set()
+    seen: dict[str | None, str | None] = {None: None}  # node -> start of the walk that found it
     for start in references:
-        path: dict[str, None] = {}
+        path: list[str | None] = []
         node: str | None = start
-        while node is not None and node not in visited:
-            visited.add(node)
-            path[node] = None
-            node = references.get(node)
-        if node in path:
-            steps = list(path)
-            cycle = steps[steps.index(node) :]
+        while node not in seen:
+            seen[node] = start
+            path.append(node)
+            node = references.get(node)  # type: ignore[arg-type]
+        if seen[node] == start:
+            cycle = [str(step) for step in path[path.index(node) :]]
             if len(cycle) > 1:
                 first = cycle.index(min(cycle))
                 cycles.append(cycle[first:] + cycle[:first])
