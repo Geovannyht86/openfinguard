@@ -176,11 +176,13 @@ def _posting(r: _Reader, index: int) -> Posting:
         side = side.lower()
         if side not in {"debit", "credit"}:
             raise _RecordError("side", "must be 'debit' or 'credit'")
-        if r.amount("debit") or r.amount("credit"):
+        # Presence, not truthiness: explicit zero is still a conflicting field.
+        if r.record.get("debit") is not None or r.record.get("credit") is not None:
             raise _RecordError("side", "cannot be combined with 'debit' or 'credit' amounts")
         debit, credit = (amount, ZERO) if side == "debit" else (ZERO, amount)
     else:
-        if r.record.get("amount") is not None and not (r.amount("debit") or r.amount("credit")):
+        # An amount without a side must never be silently discarded.
+        if r.record.get("amount") is not None:
             raise _RecordError("side", "is required when 'amount' is given")
         debit = r.amount("debit", default=ZERO) or ZERO
         credit = r.amount("credit", default=ZERO) or ZERO
