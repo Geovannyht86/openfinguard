@@ -32,8 +32,8 @@ mypy
 pytest                      # set OPENFINGUARD_TEST_DSN to include PostgreSQL
 ```
 
-If you changed `money`, `ledger`, `transaction`, `cycles`, `quality`, `engine` or
-`security`, also run mutation testing:
+If you changed `money`, `ledger`, `transaction`, `cycles`, `quality`, `engine`,
+`config` or `security`, also run mutation testing:
 
 ```bash
 mutmut run --max-children 4 && python scripts/mutation_gate.py

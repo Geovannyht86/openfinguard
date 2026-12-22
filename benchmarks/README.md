@@ -21,5 +21,5 @@ indicative only; re-run on your own hardware.
 | 10,000 | 50,004 | 0.27 | 0.41 | 120,671 | 0 |
 | 100,000 | 500,004 | 3.49 | 5.57 | 89,840 | 0 |
 
-Memory is not yet measured; the engine currently holds the whole dataset in
-memory (see `ROADMAP.md`, streaming audits).
+`bench_memory.py` measures whole audits with their peak memory, from JSON and from CSV;
+the results are in [docs/performance.md](../docs/performance.md).

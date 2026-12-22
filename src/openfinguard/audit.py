@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
-from openfinguard.engine import AuditReport
+from openfinguard.engine import AuditReport, Suppression
 from openfinguard.findings import Finding, Severity
 from openfinguard.i18n import LABELS, localize, localize_rule
 
@@ -34,9 +34,21 @@ def _truncated_rules(report: AuditReport) -> list[str]:
     return sorted(r.rule_id for r in report.runs if r.truncated)
 
 
-def _notes(report: AuditReport, t: Mapping[str, str]) -> list[tuple[str, str]]:
-    """Facts about the input that change how the result should be read."""
+def notes_of(report: AuditReport, t: Mapping[str, str]) -> list[tuple[str, str]]:
+    """Facts about the input and the policy that change how the result should be read."""
     notes = []
+    if report.filters:
+        notes.append((t["filters"], "; ".join(report.filters)))
+    if report.policy:
+        notes.append((t["policy"], "; ".join(report.policy)))
+    if report.suppressed:
+        notes.append((t["suppressed"], str(len(report.suppressed))))
+    if report.inactive_suppressions:
+        stale = [
+            f"{s.suppression.rule} {s.suppression.fingerprint} ({t[s.why]})"
+            for s in report.inactive_suppressions
+        ]
+        notes.append((t["inactive_suppressions"], ", ".join(stale)))
     if report.currency_exponents:
         pairs = sorted(report.currency_exponents.items())
         notes.append((t["overrides"], ", ".join(f"{k} = {v}" for k, v in pairs)))
@@ -52,6 +64,20 @@ def _disclaimer(report: AuditReport, lang: str) -> str:
 def _finding_dict(finding: Finding, lang: str) -> dict[str, Any]:
     message, recommendation = localize(finding, lang)
     return {**finding.to_dict(), "message": message, "recommendation": recommendation}
+
+
+def _suppression_dict(s: Suppression) -> dict[str, str]:
+    return {
+        "rule": s.rule,
+        "fingerprint": s.fingerprint,
+        "reason": s.reason,
+        "approved_by": s.approved_by,
+        "expires": s.expires.isoformat(),
+    }
+
+
+def suppression_text(s: Suppression, t: Mapping[str, str]) -> str:
+    return f"{s.reason} ({t['approved_by']} {s.approved_by}, {t['until']} {s.expires})"
 
 
 def report_to_dict(
@@ -74,9 +100,12 @@ def report_to_dict(
             "unreadable_records": report.unreadable_records,
             "currency_exponents": dict(sorted(report.currency_exponents.items())),
             "ignored_fields": list(report.ignored_fields),
+            "filters": list(report.filters),
         },
+        "policy": list(report.policy),
         "summary": {
             "findings": len(report.findings),
+            "suppressed": len(report.suppressed),
             "by_severity": report.counts(),
             "rules_run": sum(1 for r in report.runs if r.status in {"passed", "failed"}),
             "rules_not_applicable": sorted(
@@ -95,6 +124,13 @@ def report_to_dict(
             for r in report.runs
         ],
         "findings": [_finding_dict(f, lang) for f in report.findings],
+        "suppressed_findings": [
+            {**_finding_dict(s.finding, lang), "suppression": _suppression_dict(s.suppression)}
+            for s in report.suppressed
+        ],
+        "inactive_suppressions": [
+            {**_suppression_dict(s.suppression), "why": s.why} for s in report.inactive_suppressions
+        ],
         "disclaimer": _disclaimer(report, lang),
     }
 
@@ -136,7 +172,7 @@ def render_markdown(
         f"- **{t['records']}:** {report.record_count}",
         f"- **{t['unreadable_records']}:** {report.unreadable_records}",
         f"- **SHA-256:** `{report.dataset_fingerprint}`",
-        *(f"- **{label}:** {_md_escape(value)}" for label, value in _notes(report, t)),
+        *(f"- **{label}:** {_md_escape(value)}" for label, value in notes_of(report, t)),
         *(
             f"- **{t['status_incomplete']}:** {t[f'reason_{r}']}"
             for r in data["incomplete_reasons"]
@@ -175,6 +211,15 @@ def render_markdown(
             fence,
             "",
         ]
+    if report.suppressed:
+        lines += [f"## {t['suppressed']}", ""]
+        lines += [
+            f"- `{s.finding.rule_id}` `{s.finding.fingerprint}` "
+            f"{_md_escape(localize(s.finding, lang)[0])} "
+            f"**{_md_escape(suppression_text(s.suppression, t))}**"
+            for s in report.suppressed
+        ]
+        lines.append("")
     lines += ["---", "", f"_{data['disclaimer']}_", ""]
     return "\n".join(lines)
 
@@ -219,6 +264,14 @@ def render_terminal(
         if advice:
             out.append(f"  -> {_sanitize_terminal(advice)}")
         out.append("")
+    if report.suppressed:
+        out.append(f"{t['suppressed']}:")
+    for s in report.suppressed:
+        out.append(f"  {s.finding.rule_id} {_sanitize_terminal(s.finding.subject)}")
+        out.append(f"      {_sanitize_terminal(localize(s.finding, lang)[0])}")
+        out.append(f"      {_sanitize_terminal(suppression_text(s.suppression, t))}")
+    if report.suppressed:
+        out.append("")
     for e in report.errors:
         out.append(f"[{t['error'].upper():8}] {e.rule_id} {_sanitize_terminal(e.error)}")
     if report.errors:
@@ -241,7 +294,7 @@ def render_terminal(
     )
     if report.unreadable_records:
         out.append(f"{t['unreadable_records']}: {report.unreadable_records}")
-    for label, value in _notes(report, t):
+    for label, value in notes_of(report, t):
         out.append(f"{label}: {_sanitize_terminal(value)}")
     if report.truncated:
         out.append(f"{t['truncated']}: {', '.join(_truncated_rules(report))}")

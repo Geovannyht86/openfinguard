@@ -1,0 +1,12 @@
+id,entry_id,account,currency,side,amount
+L1,JE-1001,1200,EUR,debit,119.00
+L2,JE-1001,4000,EUR,credit,100.00
+L3,JE-1001,2100,EUR,credit,19.00
+L4,JE-1002,5100,EUR,debit,2.03
+L5,JE-1002,1200,EUR,credit,2.03
+L6,JE-1003,1200,EUR,debit,59.50
+L7,JE-1003,4000,EUR,credit,50.00
+L8,JE-1003,2100,EUR,credit,9.05
+L9,JE-1004,4000,EUR,debit,25.00
+L10,JE-1004,2100,EUR,debit,4.75
+L11,JE-1004,1200,EUR,credit,29.75

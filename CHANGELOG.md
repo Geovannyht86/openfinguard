@@ -23,6 +23,19 @@ All notable changes to this project are documented here. The format follows
   A `Rule` class that is defined but never instantiated is an error, and rules
   inside module-level lists are collected.
 
+### Added (OFG-003, integrations)
+
+- `--config FILE.toml`: state machine, idempotency scope, time in flight, and
+  **suppressions** that name a fingerprint, a reason, who accepted it and an expiry date.
+  Suppressed findings stay visible in every report. They never turn an incomplete audit
+  into a pass, and `DQ001` cannot be suppressed.
+- PostgreSQL `filters` by range, list or value: structured, bound parameters, shown in the report.
+- `--input` accepts a directory of CSV files.
+- `--format sarif` (SARIF 2.1.0).
+- `docs/performance.md` with measured time and peak memory, `benchmarks/bench_memory.py`.
+- PostgreSQL sessions use UTC, so timestamps and the dataset hash do not depend on the
+  time zone configured in the server.
+
 ### Added (OFG-003, reports and CLI)
 
 - `--format html`: a self-contained offline report (no scripts, strict content security

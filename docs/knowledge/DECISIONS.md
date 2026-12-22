@@ -120,3 +120,22 @@ Spanish messages are generated from the evidence of the finding, not stored next
 Fingerprints therefore do not depend on the language, and a message can never state a
 fact that the evidence does not hold. If the evidence is not what the catalogue expects
 (a custom rule that reuses an id) the original English text is shown.
+
+## D-023 Suppressions are applied after the engine, to findings only
+
+The engine does not know about them, so they cannot affect errors, truncation or
+unreadable records. The key is rule + fingerprint: new evidence is a new finding. The
+expiry uses the real clock and not `SOURCE_DATE_EPOCH`, which a build may set to the past.
+Suppressing by subject or by rule was rejected: it would also hide future problems.
+
+## D-024 Filters keep rows with a null date
+
+A range filter in SQL drops nulls silently, and those rows would be missed by every
+period. They are read and audited in each one. The filters are in the report.
+
+## D-025 Streaming needs declared rule scopes
+
+`docs/performance.md` classifies every rule by what it must see. A chunked engine may run
+record and group rules on chunks, but related, uniqueness and total rules need an index
+of the whole data. Until that exists a chunked audit could not be called complete, so
+partial audits are explicit (filters, one export per period) instead.

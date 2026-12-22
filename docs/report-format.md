@@ -25,9 +25,11 @@
   "incomplete_reasons": [],
   "fail_on": "low",
   "dataset": {"source": "file:books.json", "sha256": "...", "records": 24,
-              "unreadable_records": 0, "currency_exponents": {}, "ignored_fields": []},
+              "unreadable_records": 0, "currency_exponents": {}, "ignored_fields": [], "filters": []},
+  "policy": [],
   "summary": {
     "findings": 4,
+    "suppressed": 0,
     "by_severity": {"critical": 4, "high": 0, "medium": 0, "low": 0, "info": 0},
     "rules_run": 22,
     "rules_not_applicable": ["LN001", "LN002"],
@@ -46,6 +48,8 @@
                  "total_credit": "90.00", "difference": "10.00", "posting_ids": ["E10-1", "E10-2"]},
     "recommendation": "Find the line with the wrong amount or side and correct it ..."
   }],
+  "suppressed_findings": [],
+  "inactive_suppressions": [],
   "disclaimer": "OpenFinGuard reports automated integrity checks ..."
 }
 ```
@@ -66,6 +70,10 @@
 * `dataset.ignored_fields` lists input fields that no check reads (`collection.field`, at
   most 100). They are usually harmless extras, but a mistyped `idempotency_key` or
   `status_history` shows up here instead of silently disabling a check.
+* `dataset.filters` and `policy` list what narrowed the data or replaced a default rule
+  setting. `suppressed_findings` holds findings accepted in the
+  [configuration file](configuration.md), each with its `suppression`; they are not in
+  `findings` nor in the counts. `inactive_suppressions` had no effect (`expired` or `unmatched`).
 * `language` is the language of `message`, `recommendation` and `disclaimer` only. Rule
   ids, statuses, severities, evidence and fingerprints are identical in every language.
 * Changes from `v1`: `complete` and `incomplete_reasons` were added, and a
@@ -96,6 +104,18 @@ input, every finding with its evidence, and the list of rules with what each one
 * Filters by severity and the light/dark choice use only CSS. Printing always includes
   every finding, whatever filter is active.
 * It is a rendering of the same report: use JSON for automation.
+
+## SARIF report
+
+`--format sarif` writes SARIF 2.1.0 for code-scanning tools. Critical and high findings are
+errors, medium are warnings, the rest are notes; suppressed findings are marked, not removed.
+
+* **Gate on the exit code, not on the SARIF file.** An incomplete audit is recorded as
+  `executionSuccessful: false`, but many viewers do not show that.
+* Records have no line numbers, so every result points at line 1 of the audited file and
+  names the record as a logical location.
+* The file holds the evidence, including amounts and ids. Do not upload it anywhere that
+  should not see them.
 
 ## Languages
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import uuid
+from datetime import date, datetime
 
 import pytest
 
@@ -23,7 +24,9 @@ from openfinguard.adapters.postgres import (
     load_from_postgres,
     parse_mapping,
 )
+from openfinguard.audit import render_json, render_markdown, render_terminal
 from openfinguard.cli import EXIT_FINDINGS, EXIT_INCOMPLETE, EXIT_USAGE, main
+from openfinguard.html_report import render_html
 
 from .conftest import require_postgres
 
@@ -336,3 +339,72 @@ def test_missing_column_names_the_table_and_column(dsn, schema):
     with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
         with pytest.raises(AdapterError, match=r"lines.*no_such_column"):
             db.fetch(source, 10)
+
+
+def test_filters_are_bound_and_reported(dsn, schema):
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute(f"CREATE TABLE {schema}.pays (id text, amt numeric, at timestamptz, org text)")
+        conn.execute(
+            f"INSERT INTO {schema}.pays VALUES"
+            " ('before', 1, '2026-01-01T00:59:59+01', 'CO'), ('first', 1, '2026-01-01T00:00Z', 'CO'),"
+            " ('last', 1, '2026-01-31T23:59:59Z', 'PE'), ('after', 1, '2026-02-01T00:00Z', 'CO'),"
+            " ('undated', 1, NULL, 'CO'), ('other', 1, '2026-01-05T00:00Z', 'x'' OR true --')"
+        )
+
+    def read(*filters):
+        doc = {
+            "connection": {"schema": schema},
+            "collections": {
+                "transactions": {
+                    "table": "pays",
+                    "columns": {"id": "id", "amount": "amt", "created_at": "at"},
+                    "filters": list(filters),
+                }
+            },
+        }
+        dataset = load_from_postgres(parse_mapping(doc), dsn=dsn)
+        return sorted(t.id for t in dataset.transactions), dataset
+
+    january = {"column": "at", "from": date(2026, 1, 1), "before": date(2026, 2, 1)}
+    # A row without a date is kept: it cannot be shown to be outside the range.
+    ids, dataset = read(january, {"column": "org", "in": ["CO", "PE"]})
+    assert ids == ["first", "last", "undated"]
+    assert dataset.filters == (
+        "transactions: at >= 2026-01-01",
+        "transactions: at < 2026-02-01",
+        "transactions: org in ['CO', 'PE']",
+    )
+    report = Engine(default_rules()).run(dataset)
+    assert report.filters == dataset.filters
+    for render in (render_terminal, render_markdown, render_html, render_json):
+        assert "org in" in render(report)
+    assert read({"column": "org", "equals": "x' OR true --"})[0] == ["other"]
+    assert read({"column": "org", "equals": "'; DROP TABLE pays; --"})[0] == []
+    with pytest.raises(AdapterError, match="cannot read"):
+        read({"column": "at", "from": "not a date"})
+    with pytest.raises(AdapterError, match="cannot read"):
+        read({"column": "missing", "equals": 1})
+
+
+@pytest.mark.parametrize(
+    ("bad", "message"),
+    [
+        ({"column": "a; --", "equals": 1}, "not a plain SQL identifier"),
+        ({"equals": 1}, "not a plain SQL identifier"),
+        ({"column": "a"}, "needs 'column' and any of"),
+        ({"column": "a", "sql": "1=1"}, "needs 'column' and any of"),
+        ({"column": "a", "equals": 1.5}, "must be text, integer"),
+        ({"column": "a", "equals": ["x"]}, "must be text, integer"),
+        ({"column": "a", "in": "x"}, "must be a list of text"),
+        ({"column": "a", "in": []}, "would read nothing"),
+        ({"column": "a", "from": datetime(2026, 1, 1)}, "needs a time zone"),
+        ("a = 1", "must be a table"),
+    ],
+)
+def test_invalid_filters(bad, message):
+    doc = {"collections": {"accounts": {"columns": {"code": "c"}, "filters": [bad]}}}
+    with pytest.raises(MappingError, match=message):
+        parse_mapping(doc)
+    doc["collections"]["accounts"]["filters"] = "a = 1"
+    with pytest.raises(MappingError, match="must be a list of tables"):
+        parse_mapping(doc)

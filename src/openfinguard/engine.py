@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, ClassVar
 
 from openfinguard.findings import Finding, Severity
@@ -117,6 +117,29 @@ class RuleRun:
 
 
 @dataclass(frozen=True, slots=True)
+class Suppression:
+    """An accepted finding: who accepted it, why, and the last day it is accepted."""
+
+    fingerprint: str
+    rule: str
+    reason: str
+    approved_by: str
+    expires: date
+
+
+@dataclass(frozen=True, slots=True)
+class SuppressedFinding:
+    finding: Finding
+    suppression: Suppression
+
+
+@dataclass(frozen=True, slots=True)
+class InactiveSuppression:
+    suppression: Suppression
+    why: str  # "expired" or "unmatched"
+
+
+@dataclass(frozen=True, slots=True)
 class AuditReport:
     """Result of one audit run."""
 
@@ -134,6 +157,13 @@ class AuditReport:
     currency_exponents: Mapping[str, int] = field(default_factory=dict)
     #: Input fields nothing reads, as ``collection.field``: often a mistyped name.
     ignored_fields: tuple[str, ...] = ()
+    #: Row filters used to read the data: anything outside them was not audited.
+    filters: tuple[str, ...] = ()
+    #: Business policy that replaced the defaults (see :mod:`openfinguard.config`).
+    policy: tuple[str, ...] = ()
+    #: Findings accepted until a date. They do not count for the verdict.
+    suppressed: tuple[SuppressedFinding, ...] = ()
+    inactive_suppressions: tuple[InactiveSuppression, ...] = ()
     disclaimer: str = field(
         default=(
             "OpenFinGuard reports automated integrity checks on the data it was given. "
@@ -302,4 +332,5 @@ class Engine:
             unreadable_records=len(dataset.issues),
             currency_exponents=dict(dataset.currency_exponents),
             ignored_fields=dataset.ignored_fields,
+            filters=dataset.filters,
         )
