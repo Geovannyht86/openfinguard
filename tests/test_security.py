@@ -40,6 +40,7 @@ def test_safe_error_message_is_single_line_bounded_and_redacted():
     assert "pw " not in msg
     assert len(msg) <= len("RuntimeError: ") + 500
     assert safe_error_message(ValueError()) == "ValueError: ValueError"
+    assert safe_error_message(ValueError("bad qwerty"), ["qwerty"]) == "ValueError: bad ***"
 
 
 @pytest.mark.parametrize("name", ["ledger", "_x", "t$1", "A" * 63])
