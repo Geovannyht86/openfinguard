@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from openfinguard.findings import Severity
 from openfinguard.invariants import FunctionInvariant, Violation, invariant
-from openfinguard.library._util import amount_field, text
+from openfinguard.library._util import amount_field, duplicate_ids, text
 from openfinguard.model import Dataset
 from openfinguard.money import ZERO, exact_sub, exact_sum, fmt
 
@@ -38,7 +38,7 @@ def payment_allocation(ds: Dataset) -> Iterator[Violation]:
         amount = amount_field(row, "amount", subject, problems)
         principal = amount_field(row, "principal", subject, problems)
         interest = amount_field(row, "interest", subject, problems)
-        fees = amount_field(row, "fees", subject, []) if row.get("fees") is not None else ZERO
+        fees = amount_field(row, "fees", subject, problems) if row.get("fees") is not None else ZERO
         yield from problems
         if amount is None or principal is None or interest is None or fees is None:
             continue
@@ -79,6 +79,7 @@ def outstanding_principal(ds: Dataset) -> Iterator[Violation]:
         loan_id = text(row, "loan_id")
         problems: list[Violation] = []
         value = amount_field(row, "principal", f"loan_payment:{text(row, 'id')}", problems)
+        yield from problems
         if loan_id is not None and value is not None:
             repaid[loan_id].append(value)
     for row in ds.tables["loans"]:
@@ -102,7 +103,9 @@ def outstanding_principal(ds: Dataset) -> Iterator[Violation]:
                 subject, f"Loan {loan_id} is overpaid by {fmt(expected.copy_negate())}", evidence
             )
         if row.get("outstanding_principal") is not None:
-            reported = amount_field(row, "outstanding_principal", subject, [])
+            problems = []
+            reported = amount_field(row, "outstanding_principal", subject, problems)
+            yield from problems
             if reported is not None and reported != expected:
                 yield Violation(
                     subject,
@@ -110,7 +113,7 @@ def outstanding_principal(ds: Dataset) -> Iterator[Violation]:
                     f"{fmt(expected)}",
                     {**evidence, "reported_outstanding": fmt(reported)},
                 )
-        if text(row, "status") == "closed" and expected != ZERO:
+        if (text(row, "status") or "").strip().casefold() == "closed" and expected != ZERO:
             yield Violation(
                 subject,
                 f"Loan {loan_id} is closed with outstanding principal {fmt(expected)}",
@@ -127,7 +130,7 @@ def outstanding_principal(ds: Dataset) -> Iterator[Violation]:
     requires=("loan_payments",),
 )
 def orphan_payments(ds: Dataset) -> Iterator[Violation]:
-    loan_ids = {text(row, "id") for row in ds.tables.get("loans", ())}
+    loan_ids = {text(row, "id") for row in ds.tables.get("loans", ())} - {None}
     for row in ds.tables["loan_payments"]:
         if text(row, "loan_id") not in loan_ids:
             yield Violation(
@@ -137,4 +140,23 @@ def orphan_payments(ds: Dataset) -> Iterator[Violation]:
             )
 
 
-RULES: list[FunctionInvariant] = [payment_allocation, outstanding_principal, orphan_payments]
+@invariant(
+    "LN004",
+    name="Duplicate loan records",
+    severity=Severity.CRITICAL,
+    description="Loan ids and loan payment ids are unique.",
+    recommendation=(
+        "Check whether the payment was applied twice; keep one record and add a unique constraint."
+    ),
+    requires_any=("loans", "loan_payments"),
+)
+def unique_loan_records(ds: Dataset) -> Iterator[Violation]:
+    yield from duplicate_ids(ds, {"loans": "loan", "loan_payments": "loan_payment"})
+
+
+RULES: list[FunctionInvariant] = [
+    payment_allocation,
+    outstanding_principal,
+    orphan_payments,
+    unique_loan_records,
+]

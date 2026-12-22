@@ -129,7 +129,7 @@ skip_covered = false
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
 
 [tool.mutmut]
-# The whole package is copied; only the critical financial controls are mutated.
+# The whole package is copied; only money, guards, verdict and redaction code is mutated.
 source_paths = ["src/openfinguard/"]
 do_not_mutate = [
     "src/openfinguard/__init__.py",
@@ -137,15 +137,12 @@ do_not_mutate = [
     "src/openfinguard/audit.py",
     "src/openfinguard/cli.py",
     "src/openfinguard/demo.py",
-    "src/openfinguard/engine.py",
     "src/openfinguard/findings.py",
     "src/openfinguard/invariants.py",
     "src/openfinguard/library/*",
     "src/openfinguard/loader.py",
     "src/openfinguard/model.py",
-    "src/openfinguard/quality.py",
     "src/openfinguard/registry.py",
-    "src/openfinguard/security.py",
 ]
 also_copy = ["examples/", "scripts/", "docs/", "README.md", "README.es.md"]
 pytest_add_cli_args_test_selection = ["tests/", "-m", "not postgres and not packaging", "-p", "no:cacheprovider"]

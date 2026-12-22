@@ -4,7 +4,51 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (before 1.0, minor versions may break APIs).
 
-## [Unreleased]
+## [Unreleased] - 0.2.0.dev0
+
+### Changed (OFG-003, fail-closed audits)
+
+- **An audit that checked nothing is `incomplete` (exit 3), not `pass`**: empty
+  data, every rule excluded, or no rule applicable (for example a mistyped table
+  name). New reason `nothing_checked`.
+- **Unreadable records can no longer end in `pass`**, even with `--exclude DQ`,
+  `--rules LG` or `--fail-on critical`. New reason `unreadable_records`. Audits
+  that already failed keep exit 1.
+- Report (still `openfinguard.report/v2`, fields only added): `dataset.unreadable_records`
+  and `dataset.currency_exponents` (precision overrides in force).
+- The dataset SHA-256 now covers unreadable records and precision overrides. It
+  is unchanged for data that has neither.
+- A rule that crashes keeps the findings it had already reported.
+- Problems loading an invariant file are usage errors (exit 2) with the cause.
+  A `Rule` class that is defined but never instantiated is an error, and rules
+  inside module-level lists are collected.
+
+### Added (OFG-003)
+
+- `LG008` duplicate ledger records, `TG007` transaction currency and precision,
+  `LN004` / `WL004` duplicate loan and wallet records.
+- `LG006` and `TG003` detect cycles (entries that reverse each other, parents in a loop).
+- `TG006` reports refunds in another currency instead of adding them up.
+- `requires_any` for invariants; the demo now plants 46 defects.
+
+### Fixed (OFG-003)
+
+- Duplicate JSON keys silently dropped the first value (a whole `postings` list, for
+  example). They are now an input error.
+- `LN001`, `LN002` and `WL002` skipped records with an invalid amount without a finding;
+  `LN002` missed `CLOSED`; `LN003`/`WL003` accepted a null reference as valid.
+- Postings with both `side` and `debit`/`credit` silently ignored one of them.
+- `kind: "REFUND"` skipped every refund check. Zero-width characters in ids were not reported.
+- `TG001`/`TG002` treated 10.0 and 10.00 as different payloads.
+- A custom rule or invariant file calling `sys.exit(0)` ended the audit with exit 0.
+- Evidence that cannot be serialised lost the whole report; lone surrogates in the data
+  left an empty report file.
+- `--output` could overwrite the audited file.
+- `1e999999999` in JSON could expand to a gigabyte of text.
+- PostgreSQL: all tables are read in one `REPEATABLE READ` snapshot; rows with equal
+  first column have a stable order (the dataset hash could change between runs); a lost
+  connection is a clean adapter error.
+- **Security:** a malformed connection string could show part of the password in the error.
 
 ### Changed (OFG-002)
 

@@ -45,7 +45,7 @@ Otherwise they are `not_applicable` in the report, so absence of data is never
 presented as a pass.
 
 ## D-010 Demo with planted defects doubles as a self-test
-`openfinguard demo` exits 0 only if all 40 planted defects (and nothing else) are
+`openfinguard demo` exits 0 only if all planted defects (46 since OFG-003) (and nothing else) are
 found and the clean books produce zero findings.
 
 ## D-011 Golden file for messages and evidence
@@ -85,3 +85,24 @@ Counts decimals from `Decimal.as_tuple()` (digits and exponent) minus trailing
 zeros. No `normalize()`, no context, so no `Inexact` for >80-digit coefficients
 and no dependence on the caller's global decimal context. Fix first proposed in
 PR #11 and merged into the OFG-002 branch.
+
+## D-018 No verdict without coverage (OFG-003)
+`pass` means "something was checked and every record was seen". So an audit where
+no rule ran on any data (`nothing_checked`), or with records that could not be read
+and nothing else failing (`unreadable_records`), is `incomplete`. It applies even if
+the user excluded `DQ001` or raised `--fail-on` above its severity: hiding the
+messenger does not make the records readable. `fail` wins over `unreadable_records`
+because a real finding is a fact whatever else is missing; it does not win over
+truncation or crashes (D-016). Checking per rule which collections were affected was
+rejected: more code, and easy to get wrong in the unsafe direction.
+`AuditReport.status(fail_on)` is the single place that decides.
+
+## D-019 Duplicate records are a separate rule (OFG-003)
+A balanced entry loaded twice still balances, so no existing rule could see it.
+`LG008` scopes posting ids to their entry because many systems number lines
+1, 2, 3 within each entry. The severity of accounts is lower: a repeated chart row
+does not move money.
+
+## D-020 A refund in another currency is reported, not converted (OFG-003)
+`TG006` used to add amounts of different currencies. It has no FX rate, so it
+reports that the limit cannot be checked. `TG003` still reports the mismatch.

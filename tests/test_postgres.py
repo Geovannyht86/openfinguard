@@ -19,6 +19,7 @@ from openfinguard.adapters.postgres import (
     AdapterError,
     MappingError,
     ReadOnlyPostgres,
+    Source,
     load_from_postgres,
     parse_mapping,
 )
@@ -287,3 +288,51 @@ def test_cli_against_postgres(dsn, schema, tmp_path, monkeypatch):
     monkeypatch.delenv("OFG_TEST_DSN")
     code = main(["audit", "--postgres", str(mapping)], out=io.StringIO(), err=io.StringIO())
     assert code == EXIT_USAGE
+
+
+def _lines(schema):
+    return Source("lines", "lines", {"journal_id": "journal_id", "line_id": "line_id"}, schema)
+
+
+def test_all_tables_come_from_one_snapshot(dsn, schema):
+    with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
+        before = db.fetch(_lines(schema), 100)
+        with psycopg.connect(dsn, autocommit=True) as other:
+            other.execute(f'DELETE FROM "{schema}".lines')
+        assert db.fetch(_lines(schema), 100) == before
+
+
+def test_rows_with_equal_first_column_have_a_stable_order(dsn, schema):
+    with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
+        first = db.fetch(_lines(schema), 100)
+    with psycopg.connect(dsn, autocommit=True) as conn:  # same data, other physical order
+        conn.execute(
+            f'CREATE TABLE "{schema}".copy AS SELECT * FROM "{schema}".lines ORDER BY line_id DESC'
+        )
+    source = Source("lines", "copy", dict(_lines(schema).columns), schema)
+    with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
+        assert db.fetch(source, 100) == first
+
+
+def test_lost_connection_is_an_adapter_error(dsn, schema):
+    with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
+        with psycopg.connect(dsn, autocommit=True) as admin:
+            admin.execute("SELECT pg_terminate_backend(%s)", (db.conn.info.backend_pid,))
+        with pytest.raises(AdapterError, match="cannot read"):
+            db.fetch(_lines(schema), 100)
+
+
+def test_empty_tables_are_not_a_pass(dsn, schema):
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        conn.execute(f'TRUNCATE "{schema}".wallets, "{schema}".wallet_movements')
+    doc = mapping_doc(schema)
+    del doc["collections"]
+    dataset = load_from_postgres(parse_mapping(doc), environ={"OFG_TEST_DSN": dsn})
+    assert Engine(default_rules()).run(dataset).incomplete_reasons == ("nothing_checked",)
+
+
+def test_missing_column_names_the_table_and_column(dsn, schema):
+    source = Source("lines", "lines", {"id": "no_such_column"}, schema)
+    with ReadOnlyPostgres(dsn, statement_timeout_ms=5000) as db:
+        with pytest.raises(AdapterError, match=r"lines.*no_such_column"):
+            db.fetch(source, 10)

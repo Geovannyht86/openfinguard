@@ -23,6 +23,10 @@ _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 
 ZERO = Decimal(0)
 
+# Digits allowed before or after the decimal point. Far beyond any real amount, but it stops
+# "1e999999999" (a few bytes of JSON) from expanding to a gigabyte when it is printed.
+_MAX_DIGITS = 1000
+
 #: ISO 4217 minor-unit exponents that differ from the default of 2.
 #: Source: ISO 4217 list of active codes (verified subset; extend via config).
 ISO_4217_EXPONENTS: dict[str, int] = {
@@ -75,9 +79,12 @@ def parse_amount(value: object) -> Decimal:
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise MoneyError("amount must be finite")
+        exponent = value.as_tuple().exponent
+        if max(value.adjusted(), abs(int(exponent))) > _MAX_DIGITS:
+            raise MoneyError(f"amount has more than {_MAX_DIGITS} digits")
         return value
     if isinstance(value, int):
-        return Decimal(value)
+        return parse_amount(Decimal(value))
     if isinstance(value, str):
         text = value.strip()
         if not _AMOUNT_RE.fullmatch(text):

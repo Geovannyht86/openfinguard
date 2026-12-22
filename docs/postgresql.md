@@ -46,8 +46,9 @@ as `DQ001` findings, because binary floating point cannot hold money exactly.
 | Control | How |
 |---|---|
 | Read-only session | the connection sets `default_transaction_read_only=on`, uses `READ ONLY` transactions, and checks `SHOW transaction_read_only` before reading; if it is not `on`, nothing is read |
+| One snapshot | every table is read in the same `REPEATABLE READ` transaction, so concurrent writes cannot make entries and postings disagree |
 | No SQL injection | queries are built with `psycopg.sql.Identifier`; every table, schema and column name must also match `^[A-Za-z_][A-Za-z0-9_$]{0,62}$`; the only value (the row limit) is a bound parameter; the mapping has no free-form SQL (no `where`, no `query`) |
-| Credentials | the DSN comes only from the environment variable named in `dsn_env`; the mapping file rejects `dsn`, `password`, `url` and `uri` keys; passwords and tokens are redacted from every error message; the report names only the database |
+| Credentials | the DSN comes only from the environment variable named in `dsn_env`; the mapping file rejects `dsn`, `password`, `url` and `uri` keys; passwords and tokens are redacted from every error message (a connection string that cannot be parsed is not quoted at all); the report names only the database |
 | Resource limits | server-side `statement_timeout`, per-table `max_rows` (exceeding it fails the audit), total record limit, connect timeout |
 | Safe errors | database errors are reduced to one redacted line; the CLI never prints tracebacks; database failures exit with code 3 |
 

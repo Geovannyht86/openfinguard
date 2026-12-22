@@ -1,11 +1,12 @@
 """The validation engine: runs rules over a dataset and collects a report.
 
 The engine never writes to the inspected data. Rule failures (exceptions) are
-captured as :class:`RuleError` and mark the audit as *incomplete*. A rule
-that reaches ``Limits.max_findings_per_rule`` also makes the audit incomplete
-(fail-closed): findings past the limit were never seen, so neither "pass" nor
-"fail at this threshold" can be stated. An incomplete audit must never be read
-as a clean one.
+captured as :class:`RuleError` and mark the audit as *incomplete*. So does an
+audit in which no rule had anything to check, or whose unreadable records
+nobody reported. A rule that reaches ``Limits.max_findings_per_rule`` also
+makes the audit incomplete (fail-closed): findings past the limit were never
+seen, so neither "pass" nor "fail at this threshold" can be stated. An
+incomplete audit must never be read as a clean one.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import os
 import time
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, ClassVar
@@ -125,6 +126,10 @@ class AuditReport:
     findings: tuple[Finding, ...]
     runs: tuple[RuleRun, ...]
     errors: tuple[RuleError, ...] = ()
+    #: Input records excluded because they could not be read (see rule ``DQ001``).
+    unreadable_records: int = 0
+    #: Minor-unit overrides supplied with the data: they relax or tighten LG005/TG007.
+    currency_exponents: Mapping[str, int] = field(default_factory=dict)
     disclaimer: str = field(
         default=(
             "OpenFinGuard reports automated integrity checks on the data it was given. "
@@ -134,7 +139,7 @@ class AuditReport:
 
     @property
     def complete(self) -> bool:
-        """True only if every rule ran to the end and reported every finding."""
+        """True only if something was checked and every rule reported every finding."""
         return not self.incomplete_reasons
 
     @property
@@ -143,13 +148,40 @@ class AuditReport:
 
     @property
     def incomplete_reasons(self) -> tuple[str, ...]:
-        """Why the audit is incomplete: ``rule_error`` and/or ``findings_truncated``."""
+        """Why the audit is incomplete at any threshold.
+
+        ``rule_error``, ``findings_truncated``, ``nothing_checked`` (no rule had data
+        to inspect) and ``unreadable_records`` (records were excluded and ``DQ001``,
+        the rule that reports them, did not run).
+        """
         reasons = []
         if self.errors:
             reasons.append("rule_error")
         if self.truncated:
             reasons.append("findings_truncated")
+        evaluated = {run.rule_id for run in self.runs if run.status != "not_applicable"}
+        if not evaluated:
+            reasons.append("nothing_checked")
+        if self.unreadable_records and "DQ001" not in evaluated:
+            reasons.append("unreadable_records")
         return tuple(reasons)
+
+    def incomplete_reasons_at(self, fail_on: Severity) -> tuple[str, ...]:
+        """Reasons that prevent a verdict at this threshold.
+
+        Unreadable records were never checked, so an audit that has them can fail but
+        cannot pass, even if ``fail_on`` is above the severity of ``DQ001``.
+        """
+        reasons = [r for r in self.incomplete_reasons if r != "unreadable_records"]
+        if self.unreadable_records and not self.fails(fail_on):
+            reasons.append("unreadable_records")
+        return tuple(reasons)
+
+    def status(self, fail_on: Severity = Severity.LOW) -> str:
+        """The verdict at this threshold: ``incomplete``, ``fail`` or ``pass``."""
+        if self.incomplete_reasons_at(fail_on):
+            return "incomplete"
+        return "fail" if self.fails(fail_on) else "pass"
 
     def counts(self) -> dict[str, int]:
         counter = Counter(f.severity.label for f in self.findings)
@@ -174,6 +206,18 @@ def _now() -> str:
     return moment.replace(microsecond=0).isoformat()
 
 
+def _check_finding(item: object) -> None:
+    """Reject, inside the rule's error handling, what a report could not show later."""
+    if not isinstance(item, Finding):
+        raise TypeError(f"a rule must yield Finding objects, got {type(item).__name__}")
+    if not isinstance(item.severity, Severity):
+        raise TypeError(f"severity must be a Severity, got {type(item.severity).__name__}")
+    for name in ("subject", "message", "recommendation"):
+        if not isinstance(getattr(item, name), str):
+            raise TypeError(f"finding {name} must be a string")
+    _ = item.fingerprint  # raises if the evidence cannot be serialised
+
+
 class Engine:
     """Runs a set of rules over a dataset."""
 
@@ -188,15 +232,14 @@ class Engine:
         self.rules: tuple[Rule, ...] = tuple(rules)
         self.limits = limits or Limits()
 
-    def _bounded(self, findings: Iterable[Finding]) -> tuple[list[Finding], bool]:
-        cap = self.limits.max_findings_per_rule
-        collected: list[Finding] = []
-        iterator: Iterator[Finding] = iter(findings)
-        for item in iterator:
-            if len(collected) >= cap:
-                return collected, True
+    def _collect(self, findings: Iterable[Finding], collected: list[Finding]) -> bool:
+        """Append findings to ``collected``; True if the limit cut the rule short."""
+        for item in findings:
+            if len(collected) >= self.limits.max_findings_per_rule:
+                return True
+            _check_finding(item)
             collected.append(item)
-        return collected, False
+        return False
 
     def run(self, dataset: Dataset) -> AuditReport:
         from openfinguard import __version__  # noqa: PLC0415 - avoids an import cycle
@@ -205,25 +248,30 @@ class Engine:
             raise ValueError(
                 f"dataset has {dataset.record_count} records; limit is {self.limits.max_records}"
             )
+        # Hashed before any rule runs, so it identifies the data as it was given.
+        dataset_fingerprint = dataset.fingerprint()
         findings: list[Finding] = []
         runs: list[RuleRun] = []
         errors: list[RuleError] = []
         for rule in self.rules:
             start = time.perf_counter()
+            produced: list[Finding] = []
+            truncated = False
+            failed = False
             try:
                 if not rule.applies(dataset):
                     runs.append(RuleRun(rule.id, "not_applicable"))
                     continue
-                produced, truncated = self._bounded(rule.check(dataset))
-            except Exception as exc:
+                truncated = self._collect(rule.check(dataset), produced)
+            except (Exception, SystemExit) as exc:  # a rule must not end the process
                 errors.append(RuleError(rule.id, safe_error_message(exc)))
-                runs.append(RuleRun(rule.id, "error", seconds=time.perf_counter() - start))
-                continue
+                failed = True
+            # Findings reported before a crash are real: keep them.
             findings.extend(produced)
             runs.append(
                 RuleRun(
                     rule.id,
-                    "failed" if produced else "passed",
+                    "error" if failed else "failed" if produced else "passed",
                     findings=len(produced),
                     truncated=truncated,
                     seconds=time.perf_counter() - start,
@@ -234,9 +282,11 @@ class Engine:
             tool_version=__version__,
             generated_at=_now(),
             dataset_source=dataset.source,
-            dataset_fingerprint=dataset.fingerprint(),
+            dataset_fingerprint=dataset_fingerprint,
             record_count=dataset.record_count,
             findings=tuple(findings),
             runs=tuple(runs),
             errors=tuple(errors),
+            unreadable_records=len(dataset.issues),
+            currency_exponents=dict(dataset.currency_exponents),
         )

@@ -33,7 +33,7 @@ class Severity(IntEnum):
 
 
 def _canonical(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False)
 
 
 @dataclass(frozen=True, slots=True)

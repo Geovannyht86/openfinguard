@@ -211,6 +211,12 @@ EXPECTED_FINDINGS: dict[tuple[str, str], str] = {
     ("LN003", "loan_payment:LP3"): "payment for an unknown loan",
     ("WL001", "wallet:W2"): "wallet balance differs from its movements",
     ("WL002", "wallet:W3"): "negative wallet balance",
+    ("LG006", "entry:E22"): "two entries that reverse each other",
+    ("LG008", "posting:E21-1"): "posting loaded twice",
+    ("LG008", "posting:E21-2"): "posting loaded twice (counterpart)",
+    ("TG007", "transaction:T25"): "USD transaction with 3 decimals",
+    ("LN004", "loan_payment:LP4"): "loan payment recorded twice",
+    ("WL004", "wallet_movement:M7"): "wallet movement recorded twice",
     ("WL003", "wallet_movement:M5"): "movement for an unknown wallet",
     ("WL003", "wallet_movement:M6"): "movement in another currency than its wallet",
 }
@@ -251,6 +257,10 @@ def defective_document() -> dict[str, Any]:
     add(*_entry("E18", [("5000", "debit", "1.00"), ("1000", "credit", "1.00")], reverses="E404"))
     add(*_entry("E19", [("4000", "debit", "15.50"), ("1000", "credit", "15.50")], reverses="E4"))
     add(*_entry("E20", [("4000", "debit", "500.00"), ("1000", "credit", "500.00")]))
+    h21, l21 = _entry("E21", [("5000", "debit", "4.00"), ("1000", "credit", "4.00")])
+    add(h21, l21 + l21)
+    add(*_entry("E22", [("5000", "debit", "3.00"), ("1000", "credit", "3.00")], reverses="E23"))
+    add(*_entry("E23", [("1000", "debit", "3.00"), ("5000", "credit", "3.00")], reverses="E22"))
 
     def tx(
         tx_id: str, amount: str | None, status: str | None, history: str | None, **extra: Any
@@ -298,6 +308,7 @@ def defective_document() -> dict[str, Any]:
             tx("R2", "30.00", "settled", "pending>settled", kind="refund", parent_id="T23"),
             tx("T24", "0.00", "settled", "pending>settled"),
             tx("T30", "abc", "settled", "pending>settled"),
+            tx("T25", "10.005", "settled", "pending>settled"),
         ]
     )
     tables = doc["tables"]
@@ -333,15 +344,20 @@ def defective_document() -> dict[str, Any]:
             "interest": "10.00",
         },
     ]
+    interest_only = {"id": "LP4", "loan_id": "L1", "amount": "5.00", "principal": "0"}
+    tables["loan_payments"] += [{**interest_only, "interest": "5.00"}] * 2
     tables["wallets"] += [
         {"id": "W2", "currency": "USD", "balance": "80.00"},
         {"id": "W3", "currency": "USD", "balance": "-20.00"},
         {"id": "W4", "currency": "EUR", "balance": "10.00"},
+        {"id": "W5", "currency": "USD", "balance": "20.00"},
     ]
     tables["wallet_movements"] += [
         {"id": "M3", "wallet_id": "W2", "amount": "100.00", "currency": "USD"},
         {"id": "M4", "wallet_id": "W3", "amount": "-20.00", "currency": "USD"},
         {"id": "M5", "wallet_id": "W404", "amount": "5.00", "currency": "USD"},
         {"id": "M6", "wallet_id": "W4", "amount": "10.00", "currency": "USD"},
+        {"id": "M7", "wallet_id": "W5", "amount": "10.00", "currency": "USD"},
+        {"id": "M7", "wallet_id": "W5", "amount": "10.00", "currency": "USD"},
     ]
     return copy.deepcopy(doc)

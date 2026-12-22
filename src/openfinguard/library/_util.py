@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any
 
 from openfinguard.findings import Severity
 from openfinguard.invariants import Violation
+from openfinguard.model import Dataset
 from openfinguard.money import MoneyError, parse_amount
 
 
@@ -37,3 +39,16 @@ def amount_field(
 def text(row: Mapping[str, Any], key: str) -> str | None:
     value = row.get(key)
     return None if value is None else str(value)
+
+
+def duplicate_ids(ds: Dataset, tables: Mapping[str, str]) -> Iterator[Violation]:
+    """Ids that appear more than once. ``tables`` maps table name -> subject prefix."""
+    for table, prefix in tables.items():
+        ids = Counter(text(row, "id") for row in ds.tables.get(table, ()))
+        for row_id, times in ids.items():
+            if row_id is not None and times > 1:
+                yield Violation(
+                    f"{prefix}:{row_id}",
+                    f"Id {row_id} appears {times} times in {table}",
+                    {"table": table, "id": row_id, "occurrences": times},
+                )

@@ -179,4 +179,9 @@ class Dataset:
         for name in sorted(self.tables):
             for row in self.tables[name]:
                 feed(["R", name, dict(row)])
+        # Records that could not be read and precision overrides also change the result.
+        for i in self.issues:
+            feed(["I", i.collection, i.index, i.field, i.problem, i.record_id])
+        if self.currency_exponents:
+            feed(["X", dict(self.currency_exponents)])
         return digest.hexdigest()
