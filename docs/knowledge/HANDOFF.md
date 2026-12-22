@@ -4,8 +4,8 @@ Read this first. Update it at the end of every work session.
 
 ## Last session: OFG-003 (2026-12-22)
 
-The owner merged #1, #12, #13, #14, #15 and #16 into `main` on 2026-12-22 (`cdbe712`, CI green).
-#11 was closed: #12 contains it. The orphan-refund follow-up (issue #19) is a separate draft.
+The owner merged #1, #12, #13, #14, #15, #16, #25 and #24 into `main` on 2026-12-22.
+#11 was closed: #12 contains it. #18 was closed: #25 replaces it.
 
 | PR | Branch | Base | Content |
 |---|---|---|---|
@@ -13,14 +13,14 @@ The owner merged #1, #12, #13, #14, #15 and #16 into `main` on 2026-12-22 (`cdbe
 | #14 | `ofg-003/2-html-cli-i18n` | #13 | HTML report, Spanish, CLI |
 | #15 | `ofg-003/3-integrations` | #14 | suppressions, policy, filters, CSV, SARIF, performance |
 | #16 | `ofg-003/4-docs-brand` | #15 | READMEs, quick starts, API, troubleshooting, knowledge |
-| next | `ofg-003/5-orphan-refunds` | `main` | `TG006` reports refunds without original payment (review of #13, D-026) |
+| #24 | `ofg-003/5-orphan-refunds` | `main` | `TG006` reports refunds without original payment (review of #13, D-026) |
 
 Evidence: `docs/reports/OFG-003.md`. Decisions: D-018 to D-026. Pending: `PENDING.md`.
 
-Next exact action: fix issue #17 in `main` (a posting whose `amount` contradicts its
-`debit`/`credit` passes; #18 proposes a fix but targets the merged branch `ofg-003/4-docs-brand`
-and its tests fail). Then the owner reviews the orphan-refund pull request and decides P-15
-(issue #23) and P-01.
+#25 fixed issue #17: a posting whose `amount` contradicted its `debit`/`credit` passed. Zeros
+in unused columns are still accepted (owner decision, `docs/data-format.md`).
+
+Next exact action: the owner decides P-15 (issue #23), an independent human review and P-01.
 
 Gotchas: `mutmut` gives "suspicious" mutants when a worker crashes; retry only those, as CI
 does. PostgreSQL with `trust` authentication makes the bad-credentials test fail: use a

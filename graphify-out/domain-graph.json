@@ -1056,15 +1056,6 @@
    }
   },
   {
-   "id": "pending:P-16",
-   "label": "P-16 Posting with `amount` next to `debit`/`credit` is a false pass (#17)",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
    "id": "pending:P-01",
    "label": "P-01 Publish to PyPI",
    "file_type": "knowledge",

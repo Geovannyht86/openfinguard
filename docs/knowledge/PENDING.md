@@ -6,7 +6,6 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 
 | Id | Item | Notes |
 |---|---|---|
-| P-16 | Posting with `amount` next to `debit`/`credit` is a false pass (#17) | Critical, open in `main`. Proposed fix in #18. |
 | P-01 | Publish to PyPI | Blocked on owner review (instruction). Name was free on 2026-12-21. |
 | P-02 | Streaming / chunked audits (#6) | Needs rule scopes in the engine; classification and reasons in `docs/performance.md`, D-025. |
 | P-08 | More adapters (MySQL, SQLite) | CSV is done. |
