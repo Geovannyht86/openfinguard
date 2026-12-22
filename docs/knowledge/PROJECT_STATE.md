@@ -10,7 +10,7 @@ Last updated: 2026-12-22 (OFG-003). "Verified" means checked by running it.
 | Outputs | terminal, JSON, Markdown, HTML, SARIF; English and Spanish | tests, Chromium, SARIF schema (verified) |
 | Policy | configuration file: states, idempotency scope, suppressions with expiry | `tests/test_config.py` (verified) |
 | Demo | 46/46 planted defects, 0 unexpected, clean books 0 findings | `openfinguard demo` (verified) |
-| Tests | 624 passed, 0 skipped, on 3.12 and 3.13 with PostgreSQL 16 | local run (verified) |
+| Tests | 625 passed, 0 skipped, on 3.12 and 3.13 with PostgreSQL 16 | local run (verified) |
 | Coverage | 99% branch coverage; decision modules 100% | `pytest --cov` (verified) |
 | Mutation | 1756 mutants, 99.83%, 3 survivors explained | `docs/testing.md` (verified) |
 | Performance | 500,004 records: about 8 s and 396 MiB (JSON) | `docs/performance.md` (measured) |
