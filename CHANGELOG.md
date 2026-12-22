@@ -69,6 +69,8 @@ All notable changes to this project are documented here. The format follows
 - `LN001`, `LN002` and `WL002` skipped records with an invalid amount without a finding;
   `LN002` missed `CLOSED`; `LN003`/`WL003` accepted a null reference as valid.
 - Postings with both `side` and `debit`/`credit` silently ignored one of them.
+- A posting whose `amount` contradicted its `debit` or `credit` passed and the `amount` was
+  lost (#17). It is now an unreadable record (`DQ001`), so the audit cannot pass.
 - `kind: "REFUND"` skipped every refund check. Zero-width characters in ids were not reported.
 - `TG001`/`TG002` treated 10.0 and 10.00 as different payloads.
 - A custom rule or invariant file calling `sys.exit(0)` ended the audit with exit 0.

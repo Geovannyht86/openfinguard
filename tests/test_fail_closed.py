@@ -32,6 +32,10 @@ def payment(tx_id, **extra):
 
 
 BALANCED = [line("1", "A", debit="10"), line("2", "B", credit="10")]
+BALANCED_E2 = [
+    line("3", "A", debit="10", entry="E2"),
+    line("4", "B", credit="10", entry="E2"),
+]
 UNREADABLE = [line("3", "A", debit="ten"), line("4", "B", credit="ten")]
 
 
@@ -162,6 +166,64 @@ def test_ambiguous_posting_sides_are_reported(row, problem):
 def test_side_with_empty_opposite_columns_is_fine():
     row = line("1", "A", side="credit", amount="10") | {"debit": "0.00", "credit": None}
     assert parse_dataset({"postings": [row]}).issues == ()
+
+
+CONTRADICTORY = line("1", "A", debit="10.00", credit="0", amount="99.00")
+
+
+@pytest.mark.parametrize(
+    ("money", "field"),
+    [
+        ({"amount": "99.00", "debit": "10.00"}, "amount"),
+        ({"amount": "99.00", "debit": "0", "credit": "10.00"}, "amount"),
+        ({"amount": "-10.00", "debit": "10.00"}, "amount"),
+        ({"amount": "10.01", "debit": "10.00"}, "amount"),
+        ({"amount": "ten", "debit": "10.00"}, "amount"),
+        ({"amount": "0", "debit": "0"}, "side"),
+        ({"amount": "99.00", "debit": "0", "credit": "0"}, "side"),
+        ({"amount": "0", "side": "debit", "debit": "10.00"}, "side"),
+    ],
+)
+def test_contradictory_posting_amounts_are_unreadable(money, field):
+    dataset = parse_dataset({"postings": [line("1", "A", **money)]})
+    assert dataset.postings == ()
+    assert [i.field for i in dataset.issues] == [field]
+
+
+@pytest.mark.parametrize(
+    ("money", "expected"),
+    [
+        ({"amount": "10.0", "debit": "10.00", "credit": "0.00"}, ("10.00", "0")),
+        ({"amount": "10.00", "credit": "10.00"}, ("0", "10.00")),
+        ({"amount": "0.00", "debit": "10.00"}, ("10.00", "0")),
+        ({"amount": None, "debit": "10.00"}, ("10.00", "0")),
+        ({"amount": "10.00", "side": "debit", "debit": "0.00", "credit": "0"}, ("10.00", "0")),
+    ],
+)
+def test_agreeing_or_zero_filled_posting_amounts_are_read(money, expected):
+    dataset = parse_dataset({"postings": [line("1", "A", **money)]})
+    assert dataset.issues == ()
+    assert [(str(p.debit), str(p.credit)) for p in dataset.postings] == [expected]
+
+
+@pytest.mark.parametrize("args", [(), ("--fail-on", "critical"), ("--exclude", "DQ")])
+def test_contradictory_posting_amount_never_passes(audit, args):
+    rows = [CONTRADICTORY, line("2", "B", credit="10.00"), *BALANCED_E2]
+    code, report, _ = audit({"postings": rows}, *args)
+    assert code != EXIT_OK
+    assert report["status"] != "pass"
+    assert report["dataset"]["unreadable_records"] == 1
+
+
+def test_contradictory_posting_amount_in_csv(tmp_path):
+    (tmp_path / "postings.csv").write_text(
+        "id,entry_id,account,currency,side,amount,debit,credit\n"
+        "1,E1,A,USD,,99.00,10.00,\n"
+        "2,E1,B,USD,credit,10.00,0.00,\n"
+    )
+    dataset = load_dataset_file(tmp_path)
+    assert [(i.record_id, i.field) for i in dataset.issues] == [("1", "amount")]
+    assert [p.id for p in dataset.postings] == ["2"]
 
 
 def test_exponent_bomb_is_a_finding_not_a_gigabyte_string(tmp_path):

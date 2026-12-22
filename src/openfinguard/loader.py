@@ -180,10 +180,14 @@ def _posting(r: _Reader, index: int) -> Posting:
             raise _RecordError("side", "cannot be combined with 'debit' or 'credit' amounts")
         debit, credit = (amount, ZERO) if side == "debit" else (ZERO, amount)
     else:
-        if r.record.get("amount") is not None and not (r.amount("debit") or r.amount("credit")):
-            raise _RecordError("side", "is required when 'amount' is given")
+        amount = r.amount("amount")
         debit = r.amount("debit", default=ZERO) or ZERO
         credit = r.amount("credit", default=ZERO) or ZERO
+        if amount is not None and not (debit or credit):
+            raise _RecordError("side", "is required when 'amount' is given")
+        # A zero is how exports fill an unused column; any other amount must agree.
+        if amount and amount not in (debit, credit):
+            raise _RecordError("amount", "contradicts 'debit' and 'credit'")
     return Posting(
         id=r.text("id") or f"#{index}",
         entry_id=r.text("entry_id", required=True) or "",

@@ -35,7 +35,9 @@ because JSON parsers would keep only the last value.
 
 **postings** - `entry_id`, `account`, `currency` (required), `id` (defaults to
 `#<index>`), and either `debit` / `credit` or `side` (`debit`/`credit`) + `amount`.
-`side` cannot be combined with a non-zero `debit` or `credit`.
+`side` cannot be combined with a non-zero `debit` or `credit`. Without `side`, a non-zero
+`amount` must equal the `debit` or the `credit`; if it does not, the posting is reported by
+`DQ001` and is not audited. Zeros in unused columns are accepted.
 Both `debit` and `credit` are kept, so a line carrying both is detected (`LG003`).
 
 **transactions** - `id` (required), `idempotency_key`, `amount`, `currency`,
