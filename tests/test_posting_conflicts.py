@@ -71,7 +71,7 @@ def test_conflicting_posting_money_is_unreadable(posting: dict[str, object]) -> 
 )
 def test_compatible_posting_formats_still_parse(posting: dict[str, object]) -> None:
     dataset = parse_dataset(_document(posting), source="synthetic")
-    assert dataset.issues == []
+    assert dataset.issues == ()
     assert len(dataset.postings) == 2
     assert str(dataset.postings[0].debit) == "10.00"
 
@@ -102,7 +102,7 @@ def test_csv_with_blank_alternative_columns_is_valid(tmp_path) -> None:
         encoding="utf-8",
     )
     dataset = load_dataset_file(directory)
-    assert dataset.issues == []
+    assert dataset.issues == ()
     assert len(dataset.postings) == 1
 
 
