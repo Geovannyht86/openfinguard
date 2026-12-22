@@ -83,9 +83,7 @@ def test_cli_does_not_pass_when_money_was_discarded(tmp_path) -> None:
         encoding="utf-8",
     )
     out, err = io.StringIO(), io.StringIO()
-    exit_code = main(
-        ["audit", "--input", str(input_file), "--format", "json"], out=out, err=err
-    )
+    exit_code = main(["audit", "--input", str(input_file), "--format", "json"], out=out, err=err)
     report = json.loads(out.getvalue())
     assert exit_code != 0
     assert report["status"] != "pass"
@@ -97,8 +95,7 @@ def test_csv_with_blank_alternative_columns_is_valid(tmp_path) -> None:
     directory = tmp_path / "csv"
     directory.mkdir()
     (directory / "postings.csv").write_text(
-        "id,entry_id,account,currency,side,amount,debit,credit\n"
-        "P1,E1,1000,USD,debit,10.00,,\n",
+        "id,entry_id,account,currency,side,amount,debit,credit\nP1,E1,1000,USD,debit,10.00,,\n",
         encoding="utf-8",
     )
     dataset = load_dataset_file(directory)
@@ -110,8 +107,7 @@ def test_csv_with_explicit_zero_alternative_is_invalid(tmp_path) -> None:
     directory = tmp_path / "csv"
     directory.mkdir()
     (directory / "postings.csv").write_text(
-        "id,entry_id,account,currency,side,amount,debit,credit\n"
-        "P1,E1,1000,USD,debit,10.00,0,\n",
+        "id,entry_id,account,currency,side,amount,debit,credit\nP1,E1,1000,USD,debit,10.00,0,\n",
         encoding="utf-8",
     )
     dataset = load_dataset_file(directory)
