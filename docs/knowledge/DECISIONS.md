@@ -106,3 +106,17 @@ does not move money.
 ## D-020 A refund in another currency is reported, not converted (OFG-003)
 `TG006` used to add amounts of different currencies. It has no FX rate, so it
 reports that the limit cannot be checked. `TG003` still reports the mismatch.
+
+## D-021 The HTML report has no JavaScript
+
+Findings contain untrusted data. With no script at all, and a content security policy
+that allows only the hash of the page's own style sheet, an escaping mistake cannot run
+code. Filters and themes use CSS `:has()`; printing ignores filters. Search and sorting
+are not offered: the JSON report serves that need.
+
+## D-022 Translations are rebuilt from evidence
+
+Spanish messages are generated from the evidence of the finding, not stored next to it.
+Fingerprints therefore do not depend on the language, and a message can never state a
+fact that the evidence does not hold. If the evidence is not what the catalogue expects
+(a custom rule that reuses an id) the original English text is shown.

@@ -24,6 +24,7 @@ from openfinguard.model import Account, DataIssue, Dataset, JournalEntry, Postin
 from openfinguard.money import ZERO, MoneyError, is_valid_currency, parse_amount
 
 FORMAT_VERSION = 1
+_MAX_IGNORED = 100  # enough to notice; hostile input could have one per record
 _TOP_LEVEL = {
     "openfinguard_dataset",
     "description",
@@ -33,6 +34,30 @@ _TOP_LEVEL = {
     "postings",
     "transactions",
     "tables",
+}
+
+
+#: Logical fields each built-in collection understands.
+COLLECTION_FIELDS: dict[str, frozenset[str]] = {
+    "accounts": frozenset({"code", "type", "currency", "contra"}),
+    "entries": frozenset({"id", "date", "description", "reverses"}),
+    "postings": frozenset(
+        {"id", "entry_id", "account", "currency", "debit", "credit", "side", "amount"}
+    ),
+    "transactions": frozenset(
+        {
+            "id",
+            "idempotency_key",
+            "amount",
+            "currency",
+            "status",
+            "account",
+            "kind",
+            "parent_id",
+            "created_at",
+            "status_history",
+        }
+    ),
 }
 
 
@@ -187,18 +212,23 @@ def _records(
     name: str,
     rows: object,
     build: Callable[[_Reader, int], Any],
+    *,
     limits: Limits,
     issues: list[DataIssue],
+    ignored: set[str],
 ) -> list[Any]:
     if rows is None:
         return []
     if not isinstance(rows, list | tuple):
         raise InputError(f"'{name}' must be a list of objects")
     out = []
+    known = COLLECTION_FIELDS[name]
     for index, row in enumerate(rows):
         if not isinstance(row, Mapping):
             issues.append(DataIssue(name, index, "*", "record is not an object"))
             continue
+        if not known.issuperset(row):
+            ignored.update(f"{name}.{key}" for key in row if key not in known)
         try:
             out.append(build(_Reader(row, limits), index))
         except _RecordError as exc:
@@ -266,17 +296,43 @@ def parse_dataset(
         raise InputError(f"dataset has {total} records; limit is {limits.max_records}")
 
     issues: list[DataIssue] = []
+    ignored: set[str] = set()
     return Dataset.build(
         accounts=_records(
-            "accounts", data.get("accounts"), lambda r, _: _account(r), limits, issues
+            "accounts",
+            data.get("accounts"),
+            lambda r, _: _account(r),
+            limits=limits,
+            issues=issues,
+            ignored=ignored,
         ),
-        entries=_records("entries", data.get("entries"), lambda r, _: _entry(r), limits, issues),
-        postings=_records("postings", data.get("postings"), _posting, limits, issues),
+        entries=_records(
+            "entries",
+            data.get("entries"),
+            lambda r, _: _entry(r),
+            limits=limits,
+            issues=issues,
+            ignored=ignored,
+        ),
+        postings=_records(
+            "postings",
+            data.get("postings"),
+            _posting,
+            limits=limits,
+            issues=issues,
+            ignored=ignored,
+        ),
         transactions=_records(
-            "transactions", data.get("transactions"), lambda r, _: _transaction(r), limits, issues
+            "transactions",
+            data.get("transactions"),
+            lambda r, _: _transaction(r),
+            limits=limits,
+            issues=issues,
+            ignored=ignored,
         ),
         tables=_tables(raw_tables, limits),
         issues=issues,
+        ignored_fields=tuple(sorted(ignored)[:_MAX_IGNORED]),
         currency_exponents=_exponents(data.get("currency_exponents")),
         source=source,
     )

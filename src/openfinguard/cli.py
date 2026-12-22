@@ -17,7 +17,8 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Iterable, Sequence
+import textwrap
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
@@ -26,7 +27,9 @@ from openfinguard import __version__
 from openfinguard.audit import render_json, render_markdown, render_terminal
 from openfinguard.engine import AuditReport, Engine, Limits, Rule
 from openfinguard.findings import Severity
-from openfinguard.invariants import load_invariant_file
+from openfinguard.html_report import render_html
+from openfinguard.i18n import LABELS, LANGUAGES, localize_rule
+from openfinguard.invariants import FunctionInvariant, load_invariant_file
 from openfinguard.loader import InputError, load_dataset_file, parse_dataset
 from openfinguard.model import Dataset
 from openfinguard.registry import default_rules, select_rules
@@ -36,6 +39,28 @@ EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_USAGE = 2
 EXIT_INCOMPLETE = 3
+
+
+_EXAMPLES = """\
+examples:
+  openfinguard demo                                          see what a report looks like
+  openfinguard validate books.json                           check the input first
+  openfinguard audit -i books.json                           audit a JSON dataset
+  openfinguard audit -i books.json --format html -o report.html
+  openfinguard rules --lang es                               list the rules in Spanish
+
+Documentation: https://github.com/Geovannyht86/openfinguard
+"""
+
+_AUDIT_EXAMPLES = """\
+examples:
+  openfinguard audit -i books.json --rules LG,TG --fail-on high
+  openfinguard audit -i books.json --format html --lang es -o informe.html
+  openfinguard audit --postgres mapping.toml --format json -o report.json
+  openfinguard audit -i books.json --invariants my_rules.py
+
+exit codes: 0 pass, 1 findings, 2 usage or input error, 3 incomplete (never a pass)
+"""
 
 
 class _UsageError(Exception):
@@ -51,15 +76,28 @@ def _parser() -> argparse.ArgumentParser:
             "3 audit incomplete (never treat it as a pass)."
         ),
     )
+    # Shown exactly as written: argparse would join the example lines.
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    parser.description = textwrap.fill(parser.description or "", 88)
+    parser.epilog = _EXAMPLES
     parser.add_argument("--version", action="version", version=f"openfinguard {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    def language_option(p: argparse.ArgumentParser) -> None:
+        p.add_argument(
+            "--lang",
+            choices=LANGUAGES,
+            default="en",
+            help="language of the report (default: en); rule ids, evidence and fingerprints "
+            "do not change",
+        )
 
     def output_options(p: argparse.ArgumentParser) -> None:
         p.add_argument(
             "--format",
-            choices=["terminal", "json", "markdown"],
+            choices=["terminal", "json", "markdown", "html"],
             default="terminal",
-            help="report format (default: terminal)",
+            help="report format (default: terminal); html is one self-contained offline page",
         )
         p.add_argument("--output", "-o", type=Path, help="write the report to this file")
         p.add_argument(
@@ -68,7 +106,12 @@ def _parser() -> argparse.ArgumentParser:
             metavar="SEVERITY",
             help="lowest severity that makes the command fail (default: low; info never fails)",
         )
-        p.add_argument("--no-color", action="store_true", help="disable ANSI colors")
+        p.add_argument(
+            "--no-color",
+            action="store_true",
+            help="disable ANSI colors (also: NO_COLOR, or output that is not a terminal)",
+        )
+        language_option(p)
 
     def rule_options(p: argparse.ArgumentParser) -> None:
         p.add_argument(
@@ -96,7 +139,12 @@ def _parser() -> argparse.ArgumentParser:
         )
         p.add_argument("--max-records", type=int, default=5_000_000)
 
-    audit = sub.add_parser("audit", help="audit a dataset file or a PostgreSQL database")
+    audit = sub.add_parser(
+        "audit",
+        help="audit a dataset file or a PostgreSQL database",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=_AUDIT_EXAMPLES,
+    )
     source = audit.add_mutually_exclusive_group(required=True)
     source.add_argument("--input", "-i", type=Path, help="JSON dataset file")
     source.add_argument(
@@ -114,6 +162,7 @@ def _parser() -> argparse.ArgumentParser:
 
     rules = sub.add_parser("rules", help="list the available rules")
     rules.add_argument("--format", choices=["terminal", "json", "markdown"], default="terminal")
+    language_option(rules)
 
     demo = sub.add_parser(
         "demo", help="audit built-in synthetic data with planted defects and self-check the result"
@@ -160,9 +209,11 @@ def _check_output(output: Path | None, inputs: Iterable[Path | None]) -> None:
 def _render(report: AuditReport, args: argparse.Namespace, stream: TextIO) -> None:
     fail_on = Severity.parse(args.fail_on)
     if args.format == "json":
-        text = render_json(report, fail_on)
+        text = render_json(report, fail_on, lang=args.lang)
     elif args.format == "markdown":
-        text = render_markdown(report, fail_on)
+        text = render_markdown(report, fail_on, lang=args.lang)
+    elif args.format == "html":
+        text = render_html(report, fail_on, lang=args.lang)
     else:
         color = (
             args.output is None
@@ -170,7 +221,7 @@ def _render(report: AuditReport, args: argparse.Namespace, stream: TextIO) -> No
             and "NO_COLOR" not in os.environ
             and stream.isatty()
         )
-        text = render_terminal(report, fail_on, color=color)
+        text = render_terminal(report, fail_on, color=color, lang=args.lang)
     _write(text, args.output, stream)
 
 
@@ -222,6 +273,20 @@ def _load(args: argparse.Namespace, limits: Limits) -> Dataset:
     return load_from_postgres(load_mapping_file(args.postgres), limits=limits)
 
 
+def _progress(err: TextIO) -> Callable[[int, int, str], None] | None:
+    """Progress on stderr, only for a person watching a terminal."""
+    if not err.isatty():
+        return None
+
+    def show(position: int, total: int, rule_id: str) -> None:
+        # Erase the line at the last rule so the report starts clean.
+        end = "\r\033[K" if position == total else ""
+        err.write(f"\r\033[Kchecking {position}/{total} {rule_id}{end}")
+        err.flush()
+
+    return show
+
+
 def cmd_audit(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     fail_on = Severity.parse(args.fail_on)
     limits = _limits(args)
@@ -231,9 +296,14 @@ def cmd_audit(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
         dataset = _load(args, limits)
     except InputError as exc:
         raise _UsageError(str(exc)) from None
-    report = Engine(rules, limits).run(dataset)
+    report = Engine(rules, limits).run(dataset, progress=_progress(err))
     _render(report, args, out)
     return _exit_code(report, fail_on)
+
+
+def _built_in_tables() -> set[str]:
+    rules = [r for r in default_rules() if isinstance(r, FunctionInvariant)]
+    return {name for r in rules for name in (*r.requires, *r.requires_any)}
 
 
 def cmd_validate(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
@@ -248,6 +318,7 @@ def cmd_validate(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
         "transactions": len(dataset.transactions),
         "tables": {name: len(rows) for name, rows in sorted(dataset.tables.items())},
     }
+    unused = sorted(set(dataset.tables) - _built_in_tables())
     issues = [
         {
             "collection": i.collection,
@@ -259,7 +330,13 @@ def cmd_validate(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
         for i in dataset.issues
     ]
     if args.format == "json":
-        payload = {"valid": not issues, "records": counts, "issues": issues}
+        payload = {
+            "valid": not issues,
+            "records": counts,
+            "issues": issues,
+            "ignored_fields": list(dataset.ignored_fields),
+            "tables_without_built_in_rules": unused,
+        }
         out.write(json.dumps(payload, indent=2) + "\n")
     else:
         out.write(f"{args.input.name}: {dataset.record_count} records loaded\n")
@@ -268,16 +345,27 @@ def cmd_validate(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
         for i in issues:
             label = i["record_id"] if i["record_id"] is not None else f"#{i['index']}"
             out.write(f"  INVALID {i['collection']} {label}: field '{i['field']}' {i['problem']}\n")
+        for field in dataset.ignored_fields:
+            out.write(f"  note: field {field!r} is not used by any check; is the name right?\n")
+        for name in unused:
+            out.write(
+                f"  note: no built-in rule reads table {name!r}; only custom invariants can\n"
+            )
         out.write("Valid.\n" if not issues else f"{len(issues)} invalid record(s).\n")
     return EXIT_OK if not issues else EXIT_FINDINGS
 
 
 def cmd_rules(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
-    rules = [r.describe() for r in default_rules()]
+    rules = [localize_rule(r.describe(), args.lang) for r in default_rules()]
     if args.format == "json":
         out.write(json.dumps(rules, indent=2) + "\n")
     elif args.format == "markdown":
-        out.write("| Rule | Module | Severity | Name | Checks |\n|---|---|---|---|---|\n")
+        t = LABELS[args.lang]
+        checks = "Checks" if args.lang == "en" else "Qué revisa"
+        out.write(
+            f"| {t['rule']} | {t['module']} | {t['severity']} | {t['name']} | {checks} |\n"
+            "|---|---|---|---|---|\n"
+        )
         for r in rules:
             out.write(
                 f"| {r['id']} | {r['module']} | {r['severity']} | {r['name']} | "

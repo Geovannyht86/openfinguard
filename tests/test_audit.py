@@ -72,10 +72,10 @@ def test_markdown_escapes_data():
     md = render_markdown(report())
     assert "acct\\|\\`x\\`" in md
     assert "msg with \\| pipe and newline" in md
-    assert "## Errors (audit incomplete)" in md
-    # A ``` in the evidence cannot close the code fence early.
-    body = md.split("```json", 1)[1].split("```", 1)[0]
-    assert "'''" in body
+    assert "## Errors" in md
+    # The fence is longer than the ``` in the evidence, which stays exactly as it was.
+    body = md.split("````json\n", 1)[1].split("\n````\n", 1)[0]
+    assert json.loads(body) == {"amount": "1.00", "note": "```"}
     assert "not a financial audit" in md
 
 
@@ -104,11 +104,13 @@ def test_terminal_mentions_truncation():
 
     report = Engine([Many()], Limits(max_findings_per_rule=2)).run(Dataset.build())
     text = render_terminal(report, Severity.CRITICAL)
-    assert "Audit incomplete: T-MANY hit the finding limit" in text
+    assert "Truncated: T-MANY" in text
+    assert "unseen findings may exist" in text
     assert "Result: INCOMPLETE" in text
     md = render_markdown(report, Severity.CRITICAL)
     assert "**Status:** INCOMPLETE" in md
-    assert "Truncated, audit incomplete" in md
+    assert "**Truncated:** T-MANY." in md
+    assert "unseen findings may exist" in md
     data = report_to_dict(report, Severity.CRITICAL)
     assert data["status"] == "incomplete"
     assert data["complete"] is False

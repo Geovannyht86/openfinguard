@@ -30,32 +30,9 @@ from pathlib import Path
 from typing import Any
 
 from openfinguard.engine import Limits
-from openfinguard.loader import parse_dataset
+from openfinguard.loader import COLLECTION_FIELDS, parse_dataset
 from openfinguard.model import Dataset
 from openfinguard.security import is_safe_identifier, redact, safe_error_message
-
-#: Logical fields each built-in collection understands.
-COLLECTION_FIELDS: dict[str, frozenset[str]] = {
-    "accounts": frozenset({"code", "type", "currency", "contra"}),
-    "entries": frozenset({"id", "date", "description", "reverses"}),
-    "postings": frozenset(
-        {"id", "entry_id", "account", "currency", "debit", "credit", "side", "amount"}
-    ),
-    "transactions": frozenset(
-        {
-            "id",
-            "idempotency_key",
-            "amount",
-            "currency",
-            "status",
-            "account",
-            "kind",
-            "parent_id",
-            "created_at",
-            "status_history",
-        }
-    ),
-}
 
 DEFAULT_DSN_ENV = "OPENFINGUARD_DSN"
 

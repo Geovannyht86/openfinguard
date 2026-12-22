@@ -2,11 +2,11 @@
 
 | Document | Contents |
 |---|---|
-| [rules.md](rules.md) | Every built-in rule: ID, module, severity, what it checks |
+| [rules.md](rules.md) | Every built-in rule: ID, module, severity, what it checks ([español](rules.es.md)) |
 | [data-format.md](data-format.md) | The JSON dataset format read by `audit --input` and `validate` |
 | [postgresql.md](postgresql.md) | Auditing PostgreSQL: mapping file, read-only model, limits |
 | [invariants.md](invariants.md) | Writing custom invariants and using the loan, wallet and accounting packs |
-| [report-format.md](report-format.md) | The JSON report schema `openfinguard.report/v2` and exit codes |
+| [report-format.md](report-format.md) | Exit codes, the JSON schema `openfinguard.report/v2`, the HTML report and languages |
 | [testing.md](testing.md) | How the project is tested: suites, PostgreSQL, mutation testing, coverage |
 | [knowledge/](knowledge/) | Compact project memory: state, architecture, decisions, pending work, handoff |
 

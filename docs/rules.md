@@ -1,5 +1,7 @@
 # Rule reference
 
+[Español](rules.es.md)
+
 Generated with `openfinguard rules --format markdown` (v0.2.0.dev0). Severity is the default; a
 few rules lower it for specific cases (for example `TG005` reports stale transactions as
 `medium`).
