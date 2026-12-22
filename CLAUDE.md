@@ -35,6 +35,9 @@ graphify update .                                    # refresh the code graph (n
   values are bound parameters. No free-form SQL in config.
 - Never print or store DSNs or passwords; use `security.redact` / `safe_error_message`.
 - A crashing rule makes the audit incomplete (exit 3). Never swallow errors into a pass.
+- A new rule or message needs its Spanish version in `i18n.py` (`tests/test_i18n.py` fails
+  otherwise). HTML output has no scripts and every value goes through `html_report._text`.
+- Suppressions, filters and policy must be visible in every report format.
 - Do not delete, skip or weaken tests to get green. PostgreSQL tests must
   not be silently skipped (CI sets `OPENFINGUARD_REQUIRE_POSTGRES=1`).
 - No fabricated metrics, users, stars or testimonials in docs. Do not claim the
@@ -47,4 +50,5 @@ graphify update .                                    # refresh the code graph (n
 `engine` (Rule, Engine, AuditReport, Limits), `findings`, `loader` (JSON/rows ->
 Dataset, DQ issues), `ledger` (LG), `transaction` (TG), `invariants`
 (InvariantGuard), `library/` (LN/WL/AC packs), `quality` (DQ001), `registry`,
-`audit` (renderers), `cli`, `demo`, `security`, `adapters/postgres`.
+`audit`, `html_report`, `sarif` (renderers), `i18n` (Spanish), `config` (policy and
+suppressions), `cycles`, `cli`, `demo`, `security`, `adapters/postgres`.

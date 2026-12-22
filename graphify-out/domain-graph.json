@@ -86,7 +86,7 @@
     "kind": "rule",
     "module": "LedgerGuard",
     "severity": "high",
-    "description": "A reversal references an existing entry other than itself, reverses it at most once, and mirrors it exactly: same accounts and currencies with debits and credits swapped."
+    "description": "A reversal references an existing entry other than itself, reverses it at most once, mirrors it exactly (same accounts and currencies with debits and credits swapped), and chains of reversals never form a cycle."
    }
   },
   {
@@ -99,6 +99,18 @@
     "module": "LedgerGuard",
     "severity": "critical",
     "description": "Across the whole ledger, total debits equal total credits in each currency."
+   }
+  },
+  {
+   "id": "rule:LG008",
+   "label": "LG008 Duplicate ledger records",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "rule",
+    "module": "LedgerGuard",
+    "severity": "critical",
+    "description": "Entry ids are unique, posting ids are unique within their entry, and the chart of accounts has one consistent definition per account code and currency."
    }
   },
   {
@@ -134,7 +146,7 @@
     "kind": "rule",
     "module": "TransactionGuard",
     "severity": "high",
-    "description": "Identifiers are clean (no surrounding whitespace or control characters), do not collide after case and Unicode normalisation, and parent references point to an existing transaction with the same currency and account."
+    "description": "Identifiers are clean (no surrounding whitespace or control characters), do not collide after case and Unicode normalisation, and parent references point to an existing transaction with the same currency and account, without cycles."
    }
   },
   {
@@ -170,7 +182,19 @@
     "kind": "rule",
     "module": "TransactionGuard",
     "severity": "critical",
-    "description": "Refunds of a payment (ignoring failed or cancelled ones) never exceed its amount."
+    "description": "Refunds of a payment (ignoring failed or cancelled ones) use its currency and never exceed its amount."
+   }
+  },
+  {
+   "id": "rule:TG007",
+   "label": "TG007 Transaction money format",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "rule",
+    "module": "TransactionGuard",
+    "severity": "medium",
+    "description": "Transactions use a valid ISO 4217 currency code and no more decimal places than the currency's minor unit allows (the check LG005 applies to postings)."
    }
   },
   {
@@ -210,6 +234,18 @@
    }
   },
   {
+   "id": "rule:LN004",
+   "label": "LN004 Duplicate loan records",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "rule",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "description": "Loan ids and loan payment ids are unique."
+   }
+  },
+  {
    "id": "rule:WL001",
    "label": "WL001 Wallet balance reconciliation",
    "file_type": "knowledge",
@@ -243,6 +279,18 @@
     "module": "InvariantGuard",
     "severity": "high",
     "description": "Movements belong to an existing wallet and use the wallet's currency."
+   }
+  },
+  {
+   "id": "rule:WL004",
+   "label": "WL004 Duplicate wallet records",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "rule",
+    "module": "InvariantGuard",
+    "severity": "critical",
+    "description": "Wallet ids and wallet movement ids are unique."
    }
   },
   {
@@ -440,6 +488,16 @@
    }
   },
   {
+   "id": "finding:LG006:entry:E22",
+   "label": "demo defect entry:E22",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "two entries that reverse each other"
+   }
+  },
+  {
    "id": "finding:LG006:entry:E4",
    "label": "demo defect entry:E4",
    "file_type": "knowledge",
@@ -457,6 +515,26 @@
    "metadata": {
     "kind": "demo_finding",
     "description": "ledger-level imbalance caused by E10 and E11"
+   }
+  },
+  {
+   "id": "finding:LG008:posting:E21-1",
+   "label": "demo defect posting:E21-1",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "posting loaded twice"
+   }
+  },
+  {
+   "id": "finding:LG008:posting:E21-2",
+   "label": "demo defect posting:E21-2",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "posting loaded twice (counterpart)"
    }
   },
   {
@@ -497,6 +575,16 @@
    "metadata": {
     "kind": "demo_finding",
     "description": "payment for an unknown loan"
+   }
+  },
+  {
+   "id": "finding:LN004:loan_payment:LP4",
+   "label": "demo defect loan_payment:LP4",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "loan payment recorded twice"
    }
   },
   {
@@ -630,6 +718,16 @@
    }
   },
   {
+   "id": "finding:TG007:transaction:T25",
+   "label": "demo defect transaction:T25",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "USD transaction with 3 decimals"
+   }
+  },
+  {
    "id": "finding:WL001:wallet:W2",
    "label": "demo defect wallet:W2",
    "file_type": "knowledge",
@@ -667,6 +765,16 @@
    "metadata": {
     "kind": "demo_finding",
     "description": "movement in another currency than its wallet"
+   }
+  },
+  {
+   "id": "finding:WL004:wallet_movement:M7",
+   "label": "demo defect wallet_movement:M7",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "wallet movement recorded twice"
    }
   },
   {
@@ -857,6 +965,78 @@
    }
   },
   {
+   "id": "decision:D-018",
+   "label": "D-018 No verdict without coverage (OFG-003)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-019",
+   "label": "D-019 Duplicate records are a separate rule (OFG-003)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-020",
+   "label": "D-020 A refund in another currency is reported, not converted (OFG-003)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-021",
+   "label": "D-021 The HTML report has no JavaScript",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-022",
+   "label": "D-022 Translations are rebuilt from evidence",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-023",
+   "label": "D-023 Suppressions are applied after the engine, to findings only",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-024",
+   "label": "D-024 Filters keep rows with a null date",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "decision:D-025",
+   "label": "D-025 Streaming needs declared rule scopes",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
    "id": "pending:P-01",
    "label": "P-01 Publish to PyPI",
    "file_type": "knowledge",
@@ -867,52 +1047,7 @@
   },
   {
    "id": "pending:P-02",
-   "label": "P-02 Streaming / chunked audits",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
-   "id": "pending:P-03",
-   "label": "P-03 PostgreSQL filters (date range, entity)",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
-   "id": "pending:P-04",
-   "label": "P-04 Suppression file by fingerprint",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
-   "id": "pending:P-05",
-   "label": "P-05 SARIF output",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
-   "id": "pending:P-06",
-   "label": "P-06 Spanish finding messages",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
-   "id": "pending:P-07",
-   "label": "P-07 Configurable state machine and idempotency scope from CLI/config",
+   "label": "P-02 Streaming / chunked audits (#6)",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -921,7 +1056,7 @@
   },
   {
    "id": "pending:P-08",
-   "label": "P-08 More adapters (MySQL, SQLite) and CSV input",
+   "label": "P-08 More adapters (MySQL, SQLite)",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -929,8 +1064,8 @@
    }
   },
   {
-   "id": "pending:P-09",
-   "label": "P-09 Memory benchmark",
+   "id": "pending:P-11",
+   "label": "P-11 Reconciliation between sources (ledger vs. bank or subledger)",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -938,8 +1073,35 @@
    }
   },
   {
-   "id": "pending:P-10",
-   "label": "P-10 Extend the mutation gate to `engine.py`, `audit.py`, `cli.py`",
+   "id": "pending:P-12",
+   "label": "P-12 Test the HTML report with a screen reader",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "pending"
+   }
+  },
+  {
+   "id": "pending:P-13",
+   "label": "P-13 Unused fields inside extra tables",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "pending"
+   }
+  },
+  {
+   "id": "pending:P-14",
+   "label": "P-14 Policy: should a refund without parent be a finding?",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "pending"
+   }
+  },
+  {
+   "id": "pending:P-15",
+   "label": "P-15 Enable private vulnerability reporting and protect `main`",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -1035,6 +1197,36 @@
     "kind": "risk",
     "evidence": "Inferred"
    }
+  },
+  {
+   "id": "risk:R-10",
+   "label": "R-10 A suppression hides a problem for too long",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "risk",
+    "evidence": "Verified by design"
+   }
+  },
+  {
+   "id": "risk:R-11",
+   "label": "R-11 A SARIF viewer shows an incomplete audit as clean",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "risk",
+    "evidence": "Inferred"
+   }
+  },
+  {
+   "id": "risk:R-12",
+   "label": "R-12 Two different builds were called 0.1.0 before review",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "risk",
+    "evidence": "Verified"
+   }
   }
  ],
  "links": [
@@ -1050,6 +1242,33 @@
   {
    "source": "rule:DQ001",
    "target": "tests_test_cli",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:DQ001",
+   "target": "tests_test_config",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:DQ001",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:DQ001",
+   "target": "tests_test_verdict_details",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1103,7 +1322,34 @@
   },
   {
    "source": "rule:LG002",
+   "target": "tests_test_config",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG002",
+   "target": "tests_test_csv",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG002",
    "target": "tests_test_engine",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG002",
+   "target": "tests_test_i18n",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1238,6 +1484,24 @@
   },
   {
    "source": "rule:LG007",
+   "target": "tests_test_config",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG007",
+   "target": "tests_test_csv",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG007",
    "target": "tests_test_engine",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
@@ -1257,6 +1521,33 @@
   {
    "source": "rule:LG007",
    "target": "tests_test_postgres",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG008",
+   "target": "src_openfinguard_ledger_uniqueledgeridrule",
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG008",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LG008",
+   "target": "tests_test_verdict_details",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1310,6 +1601,24 @@
   },
   {
    "source": "rule:TG002",
+   "target": "tests_test_config",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG002",
+   "target": "tests_test_csv",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG002",
    "target": "tests_test_postgres",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
@@ -1337,7 +1646,25 @@
   },
   {
    "source": "rule:TG003",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG003",
    "target": "tests_test_transaction",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG003",
+   "target": "tests_test_verdict_details",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1348,6 +1675,24 @@
    "source": "rule:TG004",
    "target": "src_openfinguard_transaction_stateconsistencyrule",
    "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG004",
+   "target": "tests_test_config",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG004",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
    "weight": 1.0,
@@ -1366,6 +1711,15 @@
    "source": "rule:TG005",
    "target": "src_openfinguard_transaction_incompletetransactionrule",
    "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG005",
+   "target": "tests_test_config",
+   "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
    "weight": 1.0,
@@ -1400,7 +1754,43 @@
   },
   {
    "source": "rule:TG006",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG006",
    "target": "tests_test_transaction",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG007",
+   "target": "src_openfinguard_transaction_transactionprecisionrule",
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG007",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG007",
+   "target": "tests_test_verdict_details",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1427,6 +1817,24 @@
   },
   {
    "source": "rule:LN001",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN001",
+   "target": "tests_test_i18n",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN001",
    "target": "tests_test_invariants",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
@@ -1438,6 +1846,15 @@
    "source": "rule:LN002",
    "target": "src_openfinguard_library_loans_outstanding_principal",
    "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN002",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
    "weight": 1.0,
@@ -1463,7 +1880,34 @@
   },
   {
    "source": "rule:LN003",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN003",
    "target": "tests_test_invariants",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN004",
+   "target": "src_openfinguard_library_loans_unique_loan_records",
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:LN004",
+   "target": "tests_test_fail_closed",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1508,6 +1952,15 @@
   },
   {
    "source": "rule:WL002",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:WL002",
    "target": "tests_test_invariants",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
@@ -1535,7 +1988,34 @@
   },
   {
    "source": "rule:WL003",
+   "target": "tests_test_fail_closed",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:WL003",
    "target": "tests_test_invariants",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:WL004",
+   "target": "src_openfinguard_library_wallets_unique_wallet_records",
+   "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:WL004",
+   "target": "tests_test_fail_closed",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1546,6 +2026,15 @@
    "source": "rule:AC001",
    "target": "src_openfinguard_library_accounting_accounting_equation",
    "relation": "implemented_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:AC001",
+   "target": "tests_test_csv",
+   "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
    "weight": 1.0,
@@ -1741,6 +2230,15 @@
    "_origin": "openfinguard"
   },
   {
+   "source": "finding:LG006:entry:E22",
+   "target": "rule:LG006",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
    "source": "finding:LG006:entry:E4",
    "target": "rule:LG006",
    "relation": "detected_by",
@@ -1752,6 +2250,24 @@
   {
    "source": "finding:LG007:ledger:USD",
    "target": "rule:LG007",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "finding:LG008:posting:E21-1",
+   "target": "rule:LG008",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "finding:LG008:posting:E21-2",
+   "target": "rule:LG008",
    "relation": "detected_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1788,6 +2304,15 @@
   {
    "source": "finding:LN003:loan_payment:LP3",
    "target": "rule:LN003",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "finding:LN004:loan_payment:LP4",
+   "target": "rule:LN004",
    "relation": "detected_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -1912,6 +2437,15 @@
    "_origin": "openfinguard"
   },
   {
+   "source": "finding:TG007:transaction:T25",
+   "target": "rule:TG007",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
    "source": "finding:WL001:wallet:W2",
    "target": "rule:WL001",
    "relation": "detected_by",
@@ -1941,6 +2475,15 @@
   {
    "source": "finding:WL003:wallet_movement:M6",
    "target": "rule:WL003",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "finding:WL004:wallet_movement:M7",
+   "target": "rule:WL004",
    "relation": "detected_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,

@@ -7,19 +7,18 @@ them and has time to build them; issues track the concrete pieces.
 
 - Collect feedback on rule semantics and the report schema.
 - Publish to PyPI after the v0.1.0 review.
-- Translate built-in finding messages to Spanish (message catalogue).
 
 ## 0.2 - scale and scope
 
-- Streaming/chunked audits so datasets larger than memory can be checked.
-- Date-range and per-entity filters in the PostgreSQL mapping (still without free-form SQL).
-- Suppression file: accept known findings by fingerprint, with an expiry date.
-- SARIF output for code-scanning dashboards.
-- Configurable state machines from the mapping/config file.
+Built and waiting for review: HTML and SARIF reports, Spanish, configuration file with
+suppressions and state machines, PostgreSQL filters, CSV input.
+
+- Streaming/chunked audits so datasets larger than memory can be checked. Needs rule scopes
+  (see `docs/performance.md`).
 
 ## 0.3 - more sources and controls
 
-- Adapters for MySQL/MariaDB and SQLite; CSV import.
+- Adapters for MySQL/MariaDB and SQLite.
 - Multi-currency reconciliation with explicit FX records.
 - Period close checks (posting into closed periods, back-dated entries).
 - Ledger-to-subledger reconciliation (e.g. wallets vs. customer liability account).

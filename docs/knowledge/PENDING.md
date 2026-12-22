@@ -7,15 +7,18 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 | Id | Item | Notes |
 |---|---|---|
 | P-01 | Publish to PyPI | Blocked on owner review (instruction). Name was free on 2026-12-21. |
-| P-02 | Streaming / chunked audits | Engine holds the dataset in memory (verified: ~500k records audited in 5.6 s on 4 vCPU; memory not measured). |
-| P-03 | PostgreSQL filters (date range, entity) | Today every mapped table is read in full up to `max_rows`. |
-| P-04 | Suppression file by fingerprint | Needed for adoption in CI with known findings. |
-| P-05 | SARIF output | For code-scanning dashboards. |
-| P-06 | Spanish finding messages | READMEs are bilingual; messages are English only. |
-| P-07 | Configurable state machine and idempotency scope from CLI/config | Only available from Python today. |
-| P-08 | More adapters (MySQL, SQLite) and CSV input | |
-| P-09 | Memory benchmark | Not measured yet. |
-| P-10 | Extend the mutation gate to `engine.py`, `audit.py`, `cli.py` | OFG-002 extended run: all mutants in the fail-closed logic killed; 135 survivors in renderers, timing and metadata (pre-existing). |
+| P-02 | Streaming / chunked audits (#6) | Needs rule scopes in the engine; classification and reasons in `docs/performance.md`, D-025. |
+| P-08 | More adapters (MySQL, SQLite) | CSV is done. |
+| P-11 | Reconciliation between sources (ledger vs. bank or subledger) | Not started; needs a design for matching rules. |
+| P-12 | Test the HTML report with a screen reader | Contrast, keyboard, print and phones were checked in Chromium only. |
+| P-13 | Unused fields inside extra tables | `ignored_fields` covers the built-in collections only. |
+| P-14 | Policy: should a refund without parent be a finding? | Owner decision. Today it is not. |
+| P-15 | Enable private vulnerability reporting and protect `main` | Owner settings on GitHub. SECURITY.md depends on the first. |
+
+Done in OFG-003, waiting for merge: P-03 filters (#7), P-04 suppressions (#8), P-05 SARIF (#9),
+P-06 Spanish messages (#5), P-07 states and idempotency scope (#2), P-09 memory benchmark,
+P-10 mutation gate (engine, quality, security, cycles, config; renderers and CLI are
+covered by exact-output tests, not by the gate), ISO 4217 table checked (#3).
 
 ## Risks
 
@@ -30,3 +33,6 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 | R-07 | One equivalent mutant survives (`fmt` "f" vs "F") | Verified | Documented; gate threshold 0.98. |
 | R-08 | Mutation workers can crash on CI runners (2 "suspicious" mutants in one run) | Verified | One automatic re-run of suspicious mutants; the gate still fails if they stay unfinished. |
 | R-09 | Consumers of `openfinguard.report/v1` that only read `status` | Inferred | v2 only adds fields; a truncated audit now says `incomplete` (exit 3) instead of `pass`/`fail`. Documented in report-format.md and CHANGELOG. |
+| R-10 | A suppression hides a problem for too long | Verified by design | Required reason, person and expiry; shown in every report; new evidence counts again. |
+| R-11 | A SARIF viewer shows an incomplete audit as clean | Inferred | Documented: gate on the exit code. |
+| R-12 | Two different builds were called 0.1.0 before review | Verified | Development version is now `0.2.0.dev0`; choose the final number at release. |

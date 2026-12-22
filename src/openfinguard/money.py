@@ -28,7 +28,8 @@ ZERO = Decimal(0)
 _MAX_DIGITS = 1000
 
 #: ISO 4217 minor-unit exponents that differ from the default of 2.
-#: Source: ISO 4217 list of active codes (verified subset; extend via config).
+#: Complete for the active codes with a minor unit other than 2 (checked on 2026-12-22 against
+#: the ISO 4217 list one published with the npm package currency-codes 2.2.0).
 ISO_4217_EXPONENTS: dict[str, int] = {
     "BHD": 3,
     "BIF": 0,
