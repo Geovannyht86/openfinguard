@@ -151,4 +151,8 @@ do_not_mutate = [
     "src/openfinguard/sarif.py",
 ]
 also_copy = ["examples/", "scripts/", "docs/", "README.md", "README.es.md"]
-pytest_add_cli_args_test_selection = ["tests/", "-m", "not postgres and not packaging", "-p", "no:cacheprovider"]
+# The link check needs the whole repository, which is not copied, and no mutant can affect it.
+pytest_add_cli_args_test_selection = [
+    "tests/", "-m", "not postgres and not packaging", "-p", "no:cacheprovider",
+    "--deselect", "tests/test_docs.py::test_relative_links_and_images_exist",
+]
