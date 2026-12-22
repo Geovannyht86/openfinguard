@@ -1,0 +1,29 @@
+{
+  "total": 873,
+  "killed": 872,
+  "survived": 1,
+  "score": 0.9989,
+  "min_score": 0.98,
+  "by_status": {
+    "killed": 872,
+    "survived": 1
+  },
+  "by_module": {
+    "openfinguard.ledger": {
+      "killed": 350
+    },
+    "openfinguard.money": {
+      "killed": 62,
+      "survived": 1
+    },
+    "openfinguard.transaction": {
+      "killed": 460
+    }
+  },
+  "survivors": [
+    "openfinguard.money.x_fmt__mutmut_8"
+  ],
+  "incomplete": [],
+  "problems": [],
+  "passed": true
+}

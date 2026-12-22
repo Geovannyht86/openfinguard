@@ -1,0 +1,57 @@
+name: Bug report
+description: A rule misses a problem, reports a false positive, or the tool misbehaves.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems must not be reported here**: see SECURITY.md.
+        Use synthetic data only; never paste real financial or personal data.
+  - type: input
+    id: version
+    attributes:
+      label: OpenFinGuard version
+      description: Output of `openfinguard --version`
+      placeholder: openfinguard 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and OS
+      placeholder: Python 3.12.7 on Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - Missed a real integrity problem (false negative)
+        - Reported a problem that is not one (false positive)
+        - Crash, wrong exit code or incomplete audit
+        - PostgreSQL adapter
+        - Report output / documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: rules
+    attributes:
+      label: Rule IDs involved
+      placeholder: LG002, TG006
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The command you ran and a minimal synthetic dataset or mapping (JSON/TOML) that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+      description: What you expected, what happened, and the relevant part of the report (JSON preferred).
+    validations:
+      required: true

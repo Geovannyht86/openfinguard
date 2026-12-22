@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# OpenFinGuard
+mutants/
+.hypothesis/
+.mutmut-cache
+graphify-out/cache/
+__pycache__/
+*.egg-info/
+dist/
+build/
+.coverage
+coverage.xml
+graphify-out/.graphify_build_state.json
