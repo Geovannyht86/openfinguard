@@ -57,7 +57,7 @@ def render_sarif(
 ) -> str:
     """``artifact`` is the path of the audited file, relative to the repository root."""
     t = LABELS[lang]
-    uri = quote((artifact or report.dataset_source).replace("\\", "/"), safe="/")
+    uri = quote((artifact or report.dataset_source).replace("\\", "/"), safe="/", errors="replace")
     rules = []
     for run in report.runs:
         rule = localize_rule(run.rule, lang) if run.rule else {}

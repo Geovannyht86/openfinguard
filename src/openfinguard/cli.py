@@ -214,6 +214,8 @@ def _check_output(output: Path | None, inputs: Iterable[Path | None]) -> None:
     if output.is_dir() or not output.parent.is_dir():
         raise _UsageError(f"cannot write {output}: not a file in an existing directory")
     for path in inputs:
+        if path is not None and path.is_dir() and output.parent.samefile(path):
+            raise _UsageError(f"--output cannot be inside the input directory {path}")
         if path is not None and path.exists() and output.exists() and output.samefile(path):
             raise _UsageError(f"--output would overwrite the input file {path}")
 

@@ -1,6 +1,7 @@
 """A directory of CSV files gives the same audit as the JSON document, and nothing is guessed."""
 
 import csv
+import io
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from openfinguard import Engine, Limits, default_rules, load_dataset_file
+from openfinguard.cli import EXIT_USAGE, main
 from openfinguard.demo import DEMO_AS_OF, defective_document
 from openfinguard.loader import InputError
 
@@ -107,3 +109,13 @@ def test_unreadable_files(tmp_path):
     (tmp_path / "transactions.csv").mkdir()
     with pytest.raises(InputError, match=r"cannot read transactions\.csv"):
         load_dataset_file(tmp_path)
+
+
+def test_report_never_lands_in_the_input_directory(tmp_path):
+    source = write(tmp_path, transactions="id\n1\n") / "transactions.csv"
+    for name in ("transactions.csv", "report.csv"):
+        err = io.StringIO()
+        code = main(["audit", "-i", str(tmp_path), "-o", str(tmp_path / name)], err=err)
+        assert (code, "inside the input directory" in err.getvalue()) == (EXIT_USAGE, True)
+    assert source.read_text() == "id\n1\n"
+    assert not (tmp_path / "report.csv").exists()

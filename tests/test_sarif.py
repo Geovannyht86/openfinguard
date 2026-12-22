@@ -79,3 +79,10 @@ def test_cli(tmp_path):
     out = io.StringIO()
     assert main(["demo", "--format", "sarif"], out=out, err=io.StringIO()) == 0
     assert "demo%3Adefective" in out.getvalue()
+
+
+def test_file_names_that_are_not_text():
+    report = Engine(default_rules()).run(parse_dataset({"transactions": [{"id": "T"}]}))
+    (result,) = sarif(report, artifact="\udcff.json")["results"]
+    uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+    assert uri == "%3F.json"
