@@ -52,6 +52,14 @@ EXTRA = {
         {"id": "9", "entry_id": "E", "account": "A", "currency": "USD", "debit": 0.1},
         {"id": "10", "entry_id": "E", "account": "A", "currency": "USD", "debit": []},
         {"id": "11", "entry_id": "E", "account": "A", "currency": "USD", "debit": 10**2000},
+        {
+            "id": "12",
+            "entry_id": "E",
+            "account": "A",
+            "currency": "USD",
+            "debit": "1",
+            "amount": "2",
+        },
     ],
     "transactions": [
         {"id": "D", "amount": "1", "currency": "USD", "status": "settled", "account": "a"},
@@ -97,7 +105,9 @@ def test_every_built_in_message_has_a_spanish_version(findings):
 
 
 def test_spanish_text_has_no_untranslated_problem(findings):
-    english = re.compile(r"\b(must|is required|amount|cannot|not allowed|both|digits)\b")
+    english = re.compile(
+        r"\b(must|is required|amount|cannot|not allowed|both|digits|contradicts)\b"
+    )
     for finding in findings:
         message, recommendation = localize(finding, "es")
         quoted = re.sub(r"'[^']*'", "", message)

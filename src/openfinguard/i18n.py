@@ -395,6 +395,7 @@ _PROBLEMS_ES: list[tuple[str, str]] = [
         r"cannot be combined with 'debit' or 'credit' amounts",
         "no se puede combinar con montos en 'debit' o 'credit'",
     ),
+    (r"contradicts 'debit' and 'credit'", "contradice los montos de 'debit' y 'credit'"),
     (r"is required when '(\w+)' is given", r"es obligatorio cuando se indica '\1'"),
     (r"record is not an object", "el registro no es un objeto"),
     (r"boolean is not a monetary amount", "un valor lógico no es un monto"),
