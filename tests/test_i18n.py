@@ -60,6 +60,7 @@ EXTRA = {
         {"id": "C1", "parent_id": "C2"},
         {"id": "C2", "parent_id": "C1", "currency": "xx"},
         {"id": "R", "kind": "refund", "parent_id": "D", "currency": "EUR", "amount": "1"},
+        {"id": "NOPARENT", "kind": "refund", "amount": "1"},
         {"id": "H1", "status": "settled", "status_history": ["captured"]},
         {"id": "BAD1", "created_at": "yesterday"},
         {"id": "BAD2", "status_history": 5},

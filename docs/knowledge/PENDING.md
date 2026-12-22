@@ -6,16 +6,18 @@ Verified = checked by running code or tests during OFG-001. Inferred = judgement
 
 | Id | Item | Notes |
 |---|---|---|
+| P-16 | Posting with `amount` next to `debit`/`credit` is a false pass (#17) | Critical, open in `main`. Proposed fix in #18. |
 | P-01 | Publish to PyPI | Blocked on owner review (instruction). Name was free on 2026-12-21. |
 | P-02 | Streaming / chunked audits (#6) | Needs rule scopes in the engine; classification and reasons in `docs/performance.md`, D-025. |
 | P-08 | More adapters (MySQL, SQLite) | CSV is done. |
 | P-11 | Reconciliation between sources (ledger vs. bank or subledger) | Not started; needs a design for matching rules. |
 | P-12 | Test the HTML report with a screen reader | Contrast, keyboard, print and phones were checked in Chromium only. |
 | P-13 | Unused fields inside extra tables | `ignored_fields` covers the built-in collections only. |
-| P-14 | Policy: should a refund without parent be a finding? | Owner decision. Today it is not. |
-| P-15 | Enable private vulnerability reporting and protect `main` | Owner settings on GitHub. SECURITY.md depends on the first. |
+| P-15 | Enable private vulnerability reporting and protect `main` (#23) | Owner settings on GitHub. SECURITY.md depends on the first. |
 
-Done in OFG-003, waiting for merge: P-03 filters (#7), P-04 suppressions (#8), P-05 SARIF (#9),
+Done after the review of PR #13, waiting for merge: P-14 refunds without parent (D-026).
+
+Done in OFG-003 and merged: P-03 filters (#7), P-04 suppressions (#8), P-05 SARIF (#9),
 P-06 Spanish messages (#5), P-07 states and idempotency scope (#2), P-09 memory benchmark,
 P-10 mutation gate (engine, quality, security, cycles, config; renderers and CLI are
 covered by exact-output tests, not by the gate), ISO 4217 table checked (#3).

@@ -204,6 +204,7 @@ EXPECTED_FINDINGS: dict[tuple[str, str], str] = {
     ("TG005", "transaction:T22"): "pending for three days",
     ("TG005", "transaction:T24"): "zero amount",
     ("TG006", "transaction:T23"): "refunds exceed the payment",
+    ("TG006", "transaction:T17"): "refund that cannot be checked: its payment does not exist",
     ("DQ001", "transactions:T30"): "amount that is not a decimal",
     ("LN001", "loan_payment:LP2"): "payment allocation does not add up",
     ("LN002", "loan:L2"): "reported outstanding principal disagrees with payments",

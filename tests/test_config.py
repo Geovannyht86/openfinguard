@@ -364,3 +364,32 @@ def test_engine_copies_what_the_report_must_show():
 
     (run,) = Engine([Broken()]).run(Dataset.build()).runs
     assert (run.status, run.rule) == ("error", {})
+
+
+ORPHAN_REFUND = {
+    "transactions": [
+        {
+            "id": "R1",
+            "kind": "refund",
+            "amount": "5.00",
+            "currency": "USD",
+            "status": "settled",
+            "account": "A",
+        }
+    ]
+}
+
+
+def test_orphan_refund_thresholds_and_suppression():
+    report = audit(ORPHAN_REFUND)
+    assert [(f.rule_id, f.severity) for f in report.findings] == [("TG006", Severity.MEDIUM)]
+    assert report.status(Severity.LOW) == report.status(Severity.MEDIUM) == "fail"
+    assert report.status(Severity.HIGH) == "pass"
+    assert suppress(report, entry(report.findings[0])).status() == "pass"
+
+
+def test_suppressed_orphan_refund_does_not_hide_an_unreadable_record():
+    rows = [*ORPHAN_REFUND["transactions"], {"id": "R2", "kind": "refund", "amount": "ten"}]
+    report = audit({"transactions": rows})
+    [orphan] = [f for f in report.findings if f.rule_id == "TG006"]
+    assert suppress(report, entry(orphan)).status(Severity.CRITICAL) == "incomplete"

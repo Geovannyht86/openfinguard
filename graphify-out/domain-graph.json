@@ -182,7 +182,7 @@
     "kind": "rule",
     "module": "TransactionGuard",
     "severity": "critical",
-    "description": "Refunds of a payment (ignoring failed or cancelled ones) use its currency and never exceed its amount."
+    "description": "Refunds of a payment (ignoring failed or cancelled ones) use its currency and never exceed its amount. A refund whose original payment is unknown cannot be checked and is reported as medium."
    }
   },
   {
@@ -708,6 +708,16 @@
    }
   },
   {
+   "id": "finding:TG006:transaction:T17",
+   "label": "demo defect transaction:T17",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "demo_finding",
+    "description": "refund that cannot be checked: its payment does not exist"
+   }
+  },
+  {
    "id": "finding:TG006:transaction:T23",
    "label": "demo defect transaction:T23",
    "file_type": "knowledge",
@@ -1037,6 +1047,24 @@
    }
   },
   {
+   "id": "decision:D-026",
+   "label": "D-026 A refund without its original payment is a medium finding",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "decision"
+   }
+  },
+  {
+   "id": "pending:P-16",
+   "label": "P-16 Posting with `amount` next to `debit`/`credit` is a false pass (#17)",
+   "file_type": "knowledge",
+   "_origin": "openfinguard",
+   "metadata": {
+    "kind": "pending"
+   }
+  },
+  {
    "id": "pending:P-01",
    "label": "P-01 Publish to PyPI",
    "file_type": "knowledge",
@@ -1091,17 +1119,8 @@
    }
   },
   {
-   "id": "pending:P-14",
-   "label": "P-14 Policy: should a refund without parent be a finding?",
-   "file_type": "knowledge",
-   "_origin": "openfinguard",
-   "metadata": {
-    "kind": "pending"
-   }
-  },
-  {
    "id": "pending:P-15",
-   "label": "P-15 Enable private vulnerability reporting and protect `main`",
+   "label": "P-15 Enable private vulnerability reporting and protect `main` (#23)",
    "file_type": "knowledge",
    "_origin": "openfinguard",
    "metadata": {
@@ -1746,6 +1765,15 @@
   {
    "source": "rule:TG006",
    "target": "tests_test_cli",
+   "relation": "tested_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "rule:TG006",
+   "target": "tests_test_config",
    "relation": "tested_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,
@@ -2421,6 +2449,15 @@
   {
    "source": "finding:TG005:transaction:T24",
    "target": "rule:TG005",
+   "relation": "detected_by",
+   "confidence": "EXTRACTED",
+   "confidence_score": 1.0,
+   "weight": 1.0,
+   "_origin": "openfinguard"
+  },
+  {
+   "source": "finding:TG006:transaction:T17",
+   "target": "rule:TG006",
    "relation": "detected_by",
    "confidence": "EXTRACTED",
    "confidence_score": 1.0,

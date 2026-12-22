@@ -24,7 +24,7 @@ Responde cuatro preguntas:
 openfinguard demo --lang es --format html --output demo.html
 ```
 
-Usa libros inventados con 46 defectos sembrados, para que aprenda a leer el informe antes de
+Usa libros inventados con 47 defectos sembrados, para que aprenda a leer el informe antes de
 usar sus datos. Para los suyos, pida un archivo CSV por tema (plan de cuentas, asientos, líneas
 de asiento, transacciones) con los [nombres de columna esperados](data-format.md) y luego:
 

@@ -7,7 +7,7 @@
 | `INCOMPLETE`: a rule reached its finding limit | More than 1,000 findings in one rule | Usually one cause repeated. Fix it, or raise `--max-findings-per-rule` |
 | `INCOMPLETE`: a rule stopped with an error | Nearly always a custom invariant | The error is in the report; test the invariant with that record |
 | A rule is *not applicable* | Its collection or table is not in the data | Check the names in [data-format.md](data-format.md) |
-| Many `LG004`, `TG003` or `LN003` orphans | Partial data: the referenced records are outside the export or filter | Export related tables for the same period; see [performance.md](performance.md) |
+| Many `LG004`, `TG003`, `TG006` or `LN003` orphans | Partial data: the referenced records are outside the export or filter | Export related tables for the same period; see [performance.md](performance.md) |
 | `DQ001` for every row of a PostgreSQL column | The column is `real` or `double precision` | Money does not fit exactly in those types. Fix the column, or cast it to `numeric` in a view after reviewing the rounding |
 | `duplicate key ... in a JSON object` | The same key twice; parsers would keep only the last | Merge the two lists where the file is produced |
 | `line N: 7 values for 6 columns` | An unquoted separator inside a CSV value | Quote the values, or export with another separator |

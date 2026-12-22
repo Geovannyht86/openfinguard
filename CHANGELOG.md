@@ -23,6 +23,14 @@ All notable changes to this project are documented here. The format follows
   A `Rule` class that is defined but never instantiated is an error, and rules
   inside module-level lists are collected.
 
+### Changed (refunds without original payment, #19)
+
+- **`TG006` reports, as medium, every active refund whose original payment is unknown**: no
+  `parent_id` (`parent_not_stated`), or one that is not in the data (`parent_not_found`). `TG003` still reports the missing
+  reference as high. An audit that passed with such refunds now exits 1 with the default
+  `--fail-on low`; use `--fail-on high`, or a suppression with a reason and an expiry, to
+  accept them. The demo now plants 47 defects.
+
 ### Documentation (OFG-003)
 
 - New READMEs in English and Spanish, quick starts for developers and for control and audit

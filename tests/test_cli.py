@@ -70,7 +70,7 @@ def test_audit_defective_fails_with_findings(defective_file):
     assert code == EXIT_FINDINGS
     data = json.loads(out)
     assert data["status"] == "fail"
-    assert data["summary"]["findings"] == 46
+    assert data["summary"]["findings"] == 47
 
 
 def test_fail_on_threshold(defective_file):
@@ -190,9 +190,9 @@ def test_demo_self_check_passes(tmp_path):
     target = tmp_path / "demo.json"
     code, out, err = cli("demo", "--format", "json", "--write-dataset", str(target))
     assert code == EXIT_OK, err
-    assert "46/46 planted defects detected" in err
+    assert "47/47 planted defects detected" in err
     assert "PASSED" in err
-    assert json.loads(out)["summary"]["findings"] == 46
+    assert json.loads(out)["summary"]["findings"] == 47
     assert json.loads(target.read_text())["transactions"]
 
 

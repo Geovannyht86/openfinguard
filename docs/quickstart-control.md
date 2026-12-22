@@ -24,7 +24,7 @@ questions:
 openfinguard demo --format html --output demo.html
 ```
 
-It uses invented books with 46 planted defects, so you can learn to read the report before
+It uses invented books with 47 planted defects, so you can learn to read the report before
 using your data. For your own, ask for one CSV file per topic (chart of accounts, entries,
 entry lines, transactions) with the [column names expected](data-format.md), then:
 
