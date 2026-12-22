@@ -117,7 +117,7 @@ def assert_inert(html):
 def test_demo_report_shows_every_finding_with_its_evidence(lang):
     report, html = demo(defective_document(), lang=lang)
     page = assert_inert(html)
-    assert page.tags.count("article") == len(report.findings) == 46
+    assert page.tags.count("article") == len(report.findings) == 47
     for finding in report.findings:
         assert finding.fingerprint in page.visible
         assert finding.subject in page.visible
@@ -213,7 +213,7 @@ def test_filters_cannot_hide_findings_in_print():
     screen = style[style.index("@media screen{") : style.index("@media (max-width")]
     assert style.count(".finding:not(") == screen.count(".finding:not(") == len(Severity)
     assert "Critical (15)" in html
-    assert "All (46)" in html
+    assert "All (47)" in html
 
 
 def test_one_severity_needs_no_filter_and_plain_findings_render():

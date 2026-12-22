@@ -404,11 +404,12 @@ class RefundLimitRule(_TxRule):
     severity = Severity.CRITICAL
     description = (
         "Refunds of a payment (ignoring failed or cancelled ones) use its currency and never "
-        "exceed its amount."
+        "exceed its amount. A refund whose original payment is unknown cannot be checked and is "
+        "reported as medium."
     )
     recommendation = (
-        "Lock the parent payment while refunding and check the remaining refundable "
-        "amount inside the same database transaction."
+        "Link every refund to its original payment, lock that payment while refunding and check "
+        "the remaining refundable amount inside the same database transaction."
     )
 
     def __init__(self, machine: StateMachine = DEFAULT_STATE_MACHINE) -> None:
@@ -418,16 +419,32 @@ class RefundLimitRule(_TxRule):
         by_id = {tx.id: tx for tx in dataset.transactions}
         refunds: dict[str, list[Transaction]] = defaultdict(list)
         for tx in dataset.transactions:
-            if (
-                _is_refund(tx)
-                and tx.parent_id is not None
-                and tx.amount is not None
-                and tx.status not in self.machine.void
-            ):
+            if not _is_refund(tx) or tx.status in self.machine.void:
+                continue
+            if tx.parent_id is None or tx.parent_id not in by_id:
+                yield self.finding(
+                    f"transaction:{tx.id}",
+                    f"Refund {tx.id} does not say which transaction it refunds, so it cannot be "
+                    "checked against the original amount."
+                    if tx.parent_id is None
+                    else f"Refund {tx.id} refunds {tx.parent_id}, which does not exist, so it "
+                    "cannot be checked against the original amount.",
+                    {
+                        "refund_id": tx.id,
+                        "parent_id": tx.parent_id,
+                        "problem": "parent_not_stated"
+                        if tx.parent_id is None
+                        else "parent_not_found",
+                        "amount": fmt(tx.amount),
+                        "currency": tx.currency,
+                    },
+                    severity=Severity.MEDIUM,
+                )
+            elif tx.amount is not None:
                 refunds[tx.parent_id].append(tx)
         for parent_id, children in sorted(refunds.items()):
-            parent = by_id.get(parent_id)
-            if parent is None or parent.amount is None:
+            parent = by_id[parent_id]
+            if parent.amount is None:
                 continue
             # Amounts in different currencies cannot be added: report them, never ignore them.
             foreign = [

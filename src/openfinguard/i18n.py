@@ -294,9 +294,10 @@ _RULES_ES: dict[str, tuple[str, str, str]] = {
     "TG006": (
         "Límite de reembolso",
         "Los reembolsos de un pago (sin contar los fallidos o cancelados) usan su moneda y nunca "
-        "superan su monto.",
-        "Bloquee el pago original mientras reembolsa y verifique el saldo reembolsable dentro de "
-        "la misma transacción de base de datos.",
+        "superan su monto. Un reembolso cuyo pago original se desconoce no se puede verificar y se "
+        "informa con severidad media.",
+        "Vincule cada reembolso con su pago original, bloquee ese pago mientras reembolsa y "
+        "verifique el saldo reembolsable dentro de la misma transacción de base de datos.",
     ),
     "TG007": (
         "Formato monetario de la transacción",
@@ -573,6 +574,16 @@ def _tg005(e: Mapping[str, Any], _: str) -> str:
 
 
 def _tg006(e: Mapping[str, Any], _: str) -> str:
+    if "problem" in e:
+        problem = (
+            "no indica qué transacción reembolsa"
+            if e["problem"] == "parent_not_stated"
+            else f"reembolsa {e['parent_id']}, que no existe"
+        )
+        return (
+            f"El reembolso {e['refund_id']} {problem}, así que no se puede comparar con el monto "
+            "original."
+        )
     tx = e["transaction_id"]
     if "refund_currencies" in e:
         return (

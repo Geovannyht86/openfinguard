@@ -236,7 +236,7 @@
       "refunded": "60.00",
       "transaction_id": "T23"
     },
-    "recommendation": "Lock the parent payment while refunding and check the remaining refundable amount inside the same database transaction."
+    "recommendation": "Link every refund to its original payment, lock that payment while refunding and check the remaining refundable amount inside the same database transaction."
   },
   {
     "fingerprint": "41aa1cbddbd39b88",
@@ -754,6 +754,22 @@
       "transaction_id": "T22"
     },
     "recommendation": "Complete or cancel the transaction through the normal workflow and add NOT NULL and CHECK constraints; alert on transactions stuck in flight."
+  },
+  {
+    "fingerprint": "c96cbf74b72f4366",
+    "rule_id": "TG006",
+    "module": "TransactionGuard",
+    "severity": "medium",
+    "subject": "transaction:T17",
+    "message": "Refund T17 refunds T404, which does not exist, so it cannot be checked against the original amount.",
+    "evidence": {
+      "amount": "7.00",
+      "currency": "USD",
+      "parent_id": "T404",
+      "problem": "parent_not_found",
+      "refund_id": "T17"
+    },
+    "recommendation": "Link every refund to its original payment, lock that payment while refunding and check the remaining refundable amount inside the same database transaction."
   },
   {
     "fingerprint": "3e390b28276876d8",

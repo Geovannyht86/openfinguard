@@ -15,7 +15,7 @@ OpenFinGuard checks that ledgers, transactions, loans and wallets add up. It rea
 a report in which every finding shows the rule, the severity, the exact evidence and what to
 do. Exit codes make it a gate for CI/CD.
 
-![HTML report: FAIL, 46 findings in 120 records, with a table of findings by severity](docs/assets/report-en.png)
+![HTML report: FAIL, 47 findings in 120 records, with a table of findings by severity](docs/assets/report-en.png)
 
 > **Status: alpha, 0.2.0 in development. Not on PyPI yet.** APIs and the report schema may
 > still change. OpenFinGuard runs automated checks on the data it is given. It is **not** a
@@ -31,7 +31,7 @@ git clone https://github.com/Geovannyht86/openfinguard.git
 cd openfinguard
 pip install .
 
-openfinguard demo                                   # synthetic books with 46 planted defects
+openfinguard demo                                   # synthetic books with 47 planted defects
 openfinguard demo --format html --output demo.html  # the report shown above
 ```
 
@@ -59,7 +59,7 @@ openfinguard audit --input examples/datasets/shop_csv
 | Module | Rules | Examples of what it detects |
 |---|---|---|
 | **LedgerGuard** | `LG001`-`LG008` | entries where debits and credits differ, lines with both sides or none, orphan and duplicate postings, more decimals than the currency allows, reversals that do not mirror the original, a ledger that does not balance |
-| **TransactionGuard** | `TG001`-`TG007` | duplicate transactions, a retried request charged twice, missing parents, illegal status changes, stale payments, refunds above the original amount |
+| **TransactionGuard** | `TG001`-`TG007` | duplicate transactions, a retried request charged twice, missing parents, illegal status changes, stale payments, refunds above the original amount or without an original payment |
 | **InvariantGuard** | `LN`, `WL`, `AC` and yours | loans whose principal does not match the payments, wallets whose balance differs from their movements, a broken accounting equation, and any rule you write in Python |
 | **AuditGuard** | - | HTML, terminal, JSON, Markdown and SARIF reports, in English or Spanish, with the SHA-256 of the data and a fingerprint per finding |
 | Core | `DQ001` | records that cannot be read are reported, never silently dropped |

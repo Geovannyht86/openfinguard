@@ -45,7 +45,7 @@ Otherwise they are `not_applicable` in the report, so absence of data is never
 presented as a pass.
 
 ## D-010 Demo with planted defects doubles as a self-test
-`openfinguard demo` exits 0 only if all planted defects (46 since OFG-003) (and nothing else) are
+`openfinguard demo` exits 0 only if all planted defects (47 since the PR #13 review) (and nothing else) are
 found and the clean books produce zero findings.
 
 ## D-011 Golden file for messages and evidence
@@ -139,3 +139,11 @@ period. They are read and audited in each one. The filters are in the report.
 record and group rules on chunks, but related, uniqueness and total rules need an index
 of the whole data. Until that exists a chunked audit could not be called complete, so
 partial audits are explicit (filters, one export per period) instead.
+
+## D-026 A refund without its original payment is a medium finding
+
+Owner decision in the review of PR #13 and issue #19 (closes P-14). `TG006` cannot check the limit of a
+refund whose payment is unknown, so it says so instead of skipping it. It covers a missing
+`parent_id` (`parent_not_stated`) and one that is not in the data (`parent_not_found`). In the second case `TG003` (high) is also
+reported: a broken reference and unverifiable money are different problems, with different
+fingerprints. Failed and cancelled refunds are ignored, as in the rest of `TG006`.

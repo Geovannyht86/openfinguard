@@ -11,7 +11,7 @@ pytest -m "not postgres and not packaging"   # fast inner loop
 | Unit + negative | `test_ledger.py`, `test_transaction.py`, `test_invariants.py`, `test_engine.py`, `test_loader.py`, `test_audit.py` | each rule finds its defect, passes clean data, and reports exact evidence |
 | Property-based (Hypothesis) | in the same files | random balanced entries never trigger balance rules; any perturbation does; exact mirrors are valid reversals; refund and state rules agree with plain arithmetic and the state machine; idempotency findings match key reuse |
 | Monetary precision | `test_money.py` | floats, NaN, exponent notation and separators are rejected; sums never round (the default 28-digit context would); ISO 4217 exponents |
-| Golden | `test_golden.py` + `tests/golden/demo_findings.json` | messages and evidence of all 46 demo findings are a reviewed contract |
+| Golden | `test_golden.py` + `tests/golden/demo_findings.json` | messages and evidence of all 47 demo findings are a reviewed contract |
 | Fail-closed | `test_fail_closed.py` | every case that used to pass by mistake (OFG-003): nothing checked, unreadable records, lost data, rules that exit, outputs that cannot be written |
 | Demo self-check | `test_demo.py` | every rule is exercised; clean books give zero findings; planted defects give exactly the expected findings |
 | CLI | `test_cli.py` | every command, exit code and error path, without tracebacks or secrets |
@@ -49,8 +49,8 @@ The gate fails if no mutant was checked, if any mutant is not in a final state
 (timeout, suspicious, not checked), or if the kill rate is below the minimum.
 
 Result recorded on 2026-12-22 (scope extended to `engine`, `quality`, `security`,
-`cycles` and `config`): **1756 mutants, 1753 killed, 3 survived (99.83%), none
-inconclusive** after the documented retry of 2 worker crashes.
+`cycles` and `config`): **1788 mutants, 1785 killed, 3 survived (99.83%), none
+inconclusive**.
 
 | Survivor | Kind |
 |---|---|

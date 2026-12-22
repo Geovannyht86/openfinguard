@@ -263,13 +263,104 @@ def test_tg006_full_refund_is_allowed():
     assert run(RefundLimitRule(), data) == []
 
 
-def test_tg006_ignores_unknown_parent_and_amountless_parent():
+def test_tg006_ignores_amountless_parent():
+    data = ds(tx("T1", None), tx("R1", "5", kind="refund", parent_id="T1"))
+    assert run(RefundLimitRule(), data) == []
+
+
+def test_tg006_keeps_checking_after_amountless_parent():
     data = ds(
         tx("T1", None),
         tx("R1", "5", kind="refund", parent_id="T1"),
-        tx("R2", "5", kind="refund", parent_id="T404"),
+        tx("T2", "10.00"),
+        tx("R2", "11.00", kind="refund", parent_id="T2"),
     )
+    assert [f.subject for f in run(RefundLimitRule(), data)] == ["transaction:T2"]
+
+
+def test_tg006_reports_active_refunds_without_original_transaction():
+    data = ds(
+        tx("R1", "5.00", kind="refund"),
+        tx("R2", None, kind=" Refund ", parent_id="T404", currency=None),
+        tx("T1", "50.00"),
+        tx("R3", "60.00", kind="refund", parent_id="T1"),
+    )
+    findings = run(RefundLimitRule(), data)
+    assert [(f.subject, f.severity, f.message, f.evidence) for f in findings] == [
+        # The limit is still checked, and still critical, for the refunds that have a parent.
+        (
+            "transaction:T1",
+            Severity.CRITICAL,
+            "Refunds of T1 total 60.00, more than its amount 50.00.",
+            {
+                "transaction_id": "T1",
+                "amount": "50.00",
+                "refunded": "60.00",
+                "refund_ids": ["R3"],
+            },
+        ),
+        (
+            "transaction:R1",
+            Severity.MEDIUM,
+            "Refund R1 does not say which transaction it refunds, so it cannot be checked "
+            "against the original amount.",
+            {
+                "refund_id": "R1",
+                "parent_id": None,
+                "problem": "parent_not_stated",
+                "amount": "5.00",
+                "currency": "USD",
+            },
+        ),
+        (
+            "transaction:R2",
+            Severity.MEDIUM,
+            "Refund R2 refunds T404, which does not exist, so it cannot be checked against "
+            "the original amount.",
+            {
+                "refund_id": "R2",
+                "parent_id": "T404",
+                "problem": "parent_not_found",
+                "amount": None,
+                "currency": None,
+            },
+        ),
+    ]
+
+
+def test_tg006_orphan_ignores_void_refunds_and_other_kinds():
+    data = ds(
+        *(
+            tx(f"R{i}", "5.00", kind="refund", parent_id="T404", status=status)
+            for i, status in enumerate(sorted(DEFAULT_STATE_MACHINE.void))
+        ),
+        tx("P1", "5.00"),
+        tx("P2", "5.00", parent_id="T404"),
+    )
+    assert DEFAULT_STATE_MACHINE.void
     assert run(RefundLimitRule(), data) == []
+
+
+def test_tg006_orphan_does_not_replace_tg003_and_its_fingerprint_is_stable():
+    orphan = tx("R1", "5.00", kind="refund", parent_id="T404")
+    [missing] = run(IdentifierConsistencyRule(), ds(orphan))
+    assert missing.severity is Severity.HIGH
+    [alone] = run(RefundLimitRule(), ds(orphan))
+    [crowded] = run(RefundLimitRule(), ds(tx("T1", "9.00"), orphan))
+    assert alone.fingerprint == crowded.fingerprint != missing.fingerprint
+
+
+def test_tg006_orphans_do_not_depend_on_input_order_or_duplicated_parents():
+    rows = [
+        tx("R1", "5.00", kind="refund", parent_id="T404", currency="JPY"),
+        tx("R2", "6.00", kind="refund"),
+        tx("R3", "7.00", kind="refund", parent_id="T1"),
+        tx("T1", "9.00"),
+        tx("T1", "9.00"),
+    ]
+    expected = [f.fingerprint for f in run(RefundLimitRule(), ds(*rows))]
+    assert len(expected) == 2
+    assert [f.fingerprint for f in run(RefundLimitRule(), ds(*reversed(rows)))] == expected
 
 
 @given(st.lists(st.integers(1, 10_000), min_size=1, max_size=8), st.integers(1, 100_000))
@@ -420,7 +511,8 @@ def test_tg006_keeps_checking_after_unknown_parent():
         tx("T1", "10.00"),
         tx("R1", "11.00", kind="refund", parent_id="T1"),
     )
-    [f] = run(RefundLimitRule(), data)
+    [f, orphan] = run(RefundLimitRule(), data)
+    assert (orphan.subject, orphan.severity) == ("transaction:R0", Severity.MEDIUM)
     assert f.message == "Refunds of T1 total 11.00, more than its amount 10.00."
     assert f.evidence == {
         "transaction_id": "T1",

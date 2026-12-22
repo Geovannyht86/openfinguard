@@ -20,7 +20,7 @@ def sarif(report, **options):
 def test_every_finding_is_a_result():
     report = Engine(default_rules(as_of=DEMO_AS_OF)).run(parse_dataset(defective_document()))
     run = sarif(report, artifact="exports/my books.json")
-    assert len(run["results"]) == len(report.findings) == 46
+    assert len(run["results"]) == len(report.findings) == 47
     ids = {r["id"] for r in run["tool"]["driver"]["rules"]}
     for result, finding in zip(run["results"], report.findings, strict=True):
         assert result["ruleId"] in ids

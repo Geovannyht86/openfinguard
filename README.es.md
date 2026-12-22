@@ -16,7 +16,7 @@ billeteras cuadren. Lee sus datos (JSON, CSV o PostgreSQL, siempre en solo lectu
 muestra la regla, la severidad, la evidencia exacta y qué hacer. Los códigos de salida
 permiten usarlo como control en CI/CD.
 
-![Informe HTML en español: NO APROBADA, 46 hallazgos en 120 registros, con la tabla por severidad](docs/assets/report-es.png)
+![Informe HTML en español: NO APROBADA, 47 hallazgos en 120 registros, con la tabla por severidad](docs/assets/report-es.png)
 
 > **Estado: alfa, 0.2.0 en desarrollo. Aún no está en PyPI.** La API y el esquema del informe
 > pueden cambiar. OpenFinGuard ejecuta verificaciones automáticas sobre los datos que recibe.
@@ -32,7 +32,7 @@ git clone https://github.com/Geovannyht86/openfinguard.git
 cd openfinguard
 pip install .
 
-openfinguard demo --lang es                                    # libros sintéticos con 46 defectos
+openfinguard demo --lang es                                    # libros sintéticos con 47 defectos
 openfinguard demo --lang es --format html --output demo.html   # el informe de la imagen
 ```
 
@@ -60,7 +60,7 @@ openfinguard audit --input examples/datasets/shop_csv --lang es
 | Módulo | Reglas | Ejemplos de lo que detecta |
 |---|---|---|
 | **LedgerGuard** | `LG001`-`LG008` | asientos con débitos distintos de créditos, líneas con ambos lados o ninguno, movimientos huérfanos y duplicados, más decimales de los que admite la moneda, reversiones que no reflejan el original, libros que no cuadran |
-| **TransactionGuard** | `TG001`-`TG007` | transacciones duplicadas, un reintento cobrado dos veces, transacciones padre inexistentes, cambios de estado ilegales, pagos estancados, reembolsos que superan el monto original |
+| **TransactionGuard** | `TG001`-`TG007` | transacciones duplicadas, un reintento cobrado dos veces, transacciones padre inexistentes, cambios de estado ilegales, pagos estancados, reembolsos sin pago original o que superan el monto original |
 | **InvariantGuard** | `LN`, `WL`, `AC` y las suyas | préstamos cuyo capital no coincide con los pagos, billeteras cuyo saldo difiere de sus movimientos, una ecuación contable rota y cualquier regla que escriba en Python |
 | **AuditGuard** | - | informes HTML, terminal, JSON, Markdown y SARIF, en español o inglés, con el SHA-256 de los datos y una huella por hallazgo |
 | Núcleo | `DQ001` | los registros ilegibles se informan, nunca se descartan en silencio |
