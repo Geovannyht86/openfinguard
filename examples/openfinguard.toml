@@ -1,0 +1,12 @@
+# Accepts the known duplicate charge of the example shop. See docs/configuration.md.
+#   openfinguard audit -i examples/datasets/shop_csv --config examples/openfinguard.toml
+
+[transactions]
+max_in_flight_hours = 48
+
+[[suppressions]]
+fingerprint = "892ad353a78f298e"
+rule = "TG002"
+reason = "Customer refunded by bank transfer on 2026-02-10"
+approved_by = "Head of payments"
+expires = 2027-06-30

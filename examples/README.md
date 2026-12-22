@@ -5,6 +5,8 @@ All data here is synthetic.
 | Path | What it shows | Run |
 |---|---|---|
 | `datasets/ecommerce_payments.json` | A small shop: card payments, a refund, the journal. Two deliberate defects: journal entry `JE-1003` books VAT of 9.05 instead of 9.50, and the retry `pay_502_retry` executed the same checkout twice. | `openfinguard audit -i examples/datasets/ecommerce_payments.json` |
+| `datasets/shop_csv/` | The same shop as a directory of CSV files | `openfinguard audit -i examples/datasets/shop_csv` |
+| `openfinguard.toml` | Policy, and a suppression that accepts the duplicate charge until a date | `openfinguard audit -i examples/datasets/shop_csv --config examples/openfinguard.toml` |
 | `invariants/business_rules.py` | Custom invariants: a large-payment threshold and one currency per customer | `openfinguard audit -i examples/datasets/ecommerce_payments.json --invariants examples/invariants/business_rules.py --rules BIZ` |
 | `library_usage.py` | Building a dataset in Python, adding an invariant, rendering Markdown | `python examples/library_usage.py` |
 | `postgres/schema.sql` + `postgres/mapping.toml` | A tiny ledger in PostgreSQL with a partial reversal, a read-only role, and the mapping | see below |

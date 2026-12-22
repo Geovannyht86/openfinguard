@@ -3,7 +3,9 @@
 | Document | Contents |
 |---|---|
 | [rules.md](rules.md) | Every built-in rule: ID, module, severity, what it checks ([español](rules.es.md)) |
-| [data-format.md](data-format.md) | The JSON dataset format read by `audit --input` and `validate` |
+| [data-format.md](data-format.md) | The dataset format, JSON or CSV, read by `audit --input` and `validate` |
+| [configuration.md](configuration.md) | Policy and suppressions: states, idempotency scope, accepted findings with expiry |
+| [performance.md](performance.md) | Measured time and memory, partial audits, what each rule needs to see |
 | [postgresql.md](postgresql.md) | Auditing PostgreSQL: mapping file, read-only model, limits |
 | [invariants.md](invariants.md) | Writing custom invariants and using the loan, wallet and accounting packs |
 | [report-format.md](report-format.md) | Exit codes, the JSON schema `openfinguard.report/v2`, the HTML report and languages |

@@ -505,14 +505,18 @@ class TransactionPrecisionRule(_TxRule):
 
 
 def transaction_rules(
-    *, as_of: datetime | None = None, machine: StateMachine = DEFAULT_STATE_MACHINE
+    *,
+    as_of: datetime | None = None,
+    machine: StateMachine = DEFAULT_STATE_MACHINE,
+    idempotency_scope: tuple[str, ...] = (),
+    max_in_flight: timedelta = timedelta(hours=24),
 ) -> list[Rule]:
     return [
         DuplicateTransactionRule(),
-        IdempotencyRule(),
+        IdempotencyRule(idempotency_scope),
         IdentifierConsistencyRule(),
         StateConsistencyRule(machine),
-        IncompleteTransactionRule(as_of=as_of, machine=machine),
+        IncompleteTransactionRule(as_of=as_of, max_in_flight=max_in_flight, machine=machine),
         RefundLimitRule(machine),
         TransactionPrecisionRule(),
     ]

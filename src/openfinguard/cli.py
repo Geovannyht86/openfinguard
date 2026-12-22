@@ -25,6 +25,7 @@ from typing import TextIO
 
 from openfinguard import __version__
 from openfinguard.audit import render_json, render_markdown, render_terminal
+from openfinguard.config import AuditConfig, load_config_file
 from openfinguard.engine import AuditReport, Engine, Limits, Rule
 from openfinguard.findings import Severity
 from openfinguard.html_report import render_html
@@ -33,6 +34,7 @@ from openfinguard.invariants import FunctionInvariant, load_invariant_file
 from openfinguard.loader import InputError, load_dataset_file, parse_dataset
 from openfinguard.model import Dataset
 from openfinguard.registry import default_rules, select_rules
+from openfinguard.sarif import render_sarif
 from openfinguard.security import safe_error_message
 
 EXIT_OK = 0
@@ -57,6 +59,7 @@ examples:
   openfinguard audit -i books.json --rules LG,TG --fail-on high
   openfinguard audit -i books.json --format html --lang es -o informe.html
   openfinguard audit --postgres mapping.toml --format json -o report.json
+  openfinguard audit -i exports/ --config openfinguard.toml  # a directory of CSV files
   openfinguard audit -i books.json --invariants my_rules.py
 
 exit codes: 0 pass, 1 findings, 2 usage or input error, 3 incomplete (never a pass)
@@ -95,9 +98,10 @@ def _parser() -> argparse.ArgumentParser:
     def output_options(p: argparse.ArgumentParser) -> None:
         p.add_argument(
             "--format",
-            choices=["terminal", "json", "markdown", "html"],
+            choices=["terminal", "json", "markdown", "html", "sarif"],
             default="terminal",
-            help="report format (default: terminal); html is one self-contained offline page",
+            help="report format (default: terminal); html is one self-contained offline page, "
+            "sarif is for code-scanning tools",
         )
         p.add_argument("--output", "-o", type=Path, help="write the report to this file")
         p.add_argument(
@@ -127,6 +131,12 @@ def _parser() -> argparse.ArgumentParser:
             help="load custom invariants from a Python file (executes the file; trusted code only)",
         )
         p.add_argument(
+            "--config",
+            type=Path,
+            metavar="FILE.toml",
+            help="states, idempotency scope and accepted findings (suppressions with expiry)",
+        )
+        p.add_argument(
             "--as-of",
             metavar="ISO8601",
             help="reference time for staleness checks (e.g. 2026-01-31T00:00:00+00:00)",
@@ -146,7 +156,9 @@ def _parser() -> argparse.ArgumentParser:
         epilog=_AUDIT_EXAMPLES,
     )
     source = audit.add_mutually_exclusive_group(required=True)
-    source.add_argument("--input", "-i", type=Path, help="JSON dataset file")
+    source.add_argument(
+        "--input", "-i", type=Path, help="JSON dataset file, or a directory of CSV files"
+    )
     source.add_argument(
         "--postgres",
         type=Path,
@@ -157,7 +169,7 @@ def _parser() -> argparse.ArgumentParser:
     output_options(audit)
 
     validate = sub.add_parser("validate", help="check that a dataset file is well formed")
-    validate.add_argument("input", type=Path, help="JSON dataset file")
+    validate.add_argument("input", type=Path, help="JSON dataset file, or a directory of CSV files")
     validate.add_argument("--format", choices=["terminal", "json"], default="terminal")
 
     rules = sub.add_parser("rules", help="list the available rules")
@@ -202,6 +214,8 @@ def _check_output(output: Path | None, inputs: Iterable[Path | None]) -> None:
     if output.is_dir() or not output.parent.is_dir():
         raise _UsageError(f"cannot write {output}: not a file in an existing directory")
     for path in inputs:
+        if path is not None and path.is_dir() and output.parent.samefile(path):
+            raise _UsageError(f"--output cannot be inside the input directory {path}")
         if path is not None and path.exists() and output.exists() and output.samefile(path):
             raise _UsageError(f"--output would overwrite the input file {path}")
 
@@ -214,6 +228,11 @@ def _render(report: AuditReport, args: argparse.Namespace, stream: TextIO) -> No
         text = render_markdown(report, fail_on, lang=args.lang)
     elif args.format == "html":
         text = render_html(report, fail_on, lang=args.lang)
+    elif args.format == "sarif":
+        audited = getattr(args, "input", None) or getattr(args, "postgres", None)
+        text = render_sarif(
+            report, fail_on, lang=args.lang, artifact=audited.as_posix() if audited else None
+        )
     else:
         color = (
             args.output is None
@@ -246,8 +265,8 @@ def _split(text: str) -> list[str]:
     return [part for part in text.split(",") if part.strip()]
 
 
-def _build_rules(args: argparse.Namespace) -> list[Rule]:
-    rules = default_rules(as_of=_parse_as_of(args.as_of))
+def _build_rules(args: argparse.Namespace, config: AuditConfig) -> list[Rule]:
+    rules = config.rules(as_of=_parse_as_of(args.as_of))
     for file in args.invariants:
         rules.extend(load_invariant_file(file))
     return select_rules(rules, only=_split(args.rules), exclude=_split(args.exclude))
@@ -290,13 +309,14 @@ def _progress(err: TextIO) -> Callable[[int, int, str], None] | None:
 def cmd_audit(args: argparse.Namespace, out: TextIO, err: TextIO) -> int:
     fail_on = Severity.parse(args.fail_on)
     limits = _limits(args)
-    _check_output(args.output, [args.input, args.postgres, *args.invariants])
-    rules = _build_rules(args)
+    _check_output(args.output, [args.input, args.postgres, args.config, *args.invariants])
+    config = load_config_file(args.config) if args.config else AuditConfig()
+    rules = _build_rules(args, config)
     try:
         dataset = _load(args, limits)
     except InputError as exc:
         raise _UsageError(str(exc)) from None
-    report = Engine(rules, limits).run(dataset, progress=_progress(err))
+    report = config.apply(Engine(rules, limits).run(dataset, progress=_progress(err)))
     _render(report, args, out)
     return _exit_code(report, fail_on)
 

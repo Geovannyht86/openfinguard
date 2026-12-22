@@ -1,4 +1,4 @@
-"""Turn untrusted input (JSON files, database rows) into a validated :class:`Dataset`.
+"""Turn untrusted input (JSON, CSV files, database rows) into a validated :class:`Dataset`.
 
 Two kinds of problems are distinguished:
 
@@ -11,8 +11,9 @@ Two kinds of problems are distinguished:
 
 from __future__ import annotations
 
+import csv
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -219,7 +220,7 @@ def _records(
 ) -> list[Any]:
     if rows is None:
         return []
-    if not isinstance(rows, list | tuple):
+    if not isinstance(rows, list | tuple | Iterator):
         raise InputError(f"'{name}' must be a list of objects")
     out = []
     known = COLLECTION_FIELDS[name]
@@ -338,10 +339,70 @@ def parse_dataset(
     )
 
 
+def _csv_rows(file: Path, limits: Limits, budget: list[int]) -> Iterator[dict[str, str | None]]:
+    """Rows of one CSV file. ``budget`` holds the records still allowed, for all files."""
+    try:
+        with file.open(encoding="utf-8-sig", newline="") as handle:
+            head = handle.readline()
+            handle.seek(0)
+            # Spreadsheets in many countries export ';' because ',' is their decimal mark.
+            separator = ";" if ";" in head and "," not in head else ","
+            reader = csv.reader(handle, delimiter=separator, strict=True)
+            header = [name.strip() for name in next(reader, [])]
+            if not header or not all(header) or len(set(header)) != len(header):
+                raise InputError(f"{file.name}: the first line must have unique column names")
+            for row in reader:
+                if not row:
+                    continue  # blank line
+                if len(row) != len(header):
+                    raise InputError(
+                        f"{file.name}, line {reader.line_num}: {len(row)} values for "
+                        f"{len(header)} columns"
+                    )
+                budget[0] -= 1
+                if budget[0] < 0:
+                    raise InputError(f"more than {limits.max_records} records; that is the limit")
+                yield {k: v or None for k, v in zip(header, row, strict=True)}
+    except UnicodeDecodeError:
+        raise InputError(f"{file.name} is not UTF-8 text") from None
+    except OSError as exc:
+        raise InputError(f"cannot read {file.name}: {exc.strerror}") from None
+    except csv.Error as exc:
+        raise InputError(f"{file.name} is not valid CSV: {exc}") from None
+
+
+def _load_csv_directory(directory: Path, limits: Limits) -> Dataset:
+    """One ``<collection or table>.csv`` per file; other files are not read."""
+    files = sorted(f for f in directory.iterdir() if f.suffix.lower() == ".csv")
+    if not files:
+        raise InputError(f"{directory.name} has no .csv files")
+    size = sum(f.stat().st_size for f in files)
+    if size > limits.max_input_bytes:
+        raise InputError(f"{directory.name} is {size} bytes; limit is {limits.max_input_bytes}")
+    budget = [limits.max_records]
+    document: dict[str, Any] = {}
+    tables: dict[str, Any] = {}
+    for file in files:
+        name = file.stem.lower()
+        target = document if name in COLLECTION_FIELDS else tables
+        if name in target:
+            raise InputError(f"{directory.name} has two files for {name!r}")
+        rows = _csv_rows(file, limits, budget)
+        target[name] = rows if target is document else list(rows)
+    return parse_dataset(
+        {**document, "tables": tables}, limits=limits, source=f"csv:{directory.name}"
+    )
+
+
 def load_dataset_file(path: str | Path, *, limits: Limits | None = None) -> Dataset:
-    """Read a JSON dataset file. Floats in the file are read as exact decimals."""
+    """Read a JSON dataset file, or a directory with one CSV file per collection.
+
+    Decimals are read exactly; no value goes through a binary float.
+    """
     limits = limits or Limits()
     file = Path(path)
+    if file.is_dir():
+        return _load_csv_directory(file, limits)
     try:
         size = file.stat().st_size
     except OSError as exc:
@@ -367,6 +428,7 @@ def load_dataset_file(path: str | Path, *, limits: Limits | None = None) -> Data
         raise InputError(f"{file.name}: {exc}") from None
     except ValueError as exc:  # e.g. an integer with thousands of digits
         raise InputError(f"{file.name} is not valid JSON: {exc}") from None
+    del raw  # the text is no longer needed: free it before building the dataset
     return parse_dataset(document, limits=limits, source=f"file:{file.name}")
 
 

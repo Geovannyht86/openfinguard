@@ -36,7 +36,7 @@ pytest tests/test_postgres.py
 ## Mutation testing
 
 The code that decides a verdict (`money.py`, `ledger.py`, `transaction.py`,
-`cycles.py`, `quality.py`, `engine.py`) and the redaction code (`security.py`) are
+`cycles.py`, `quality.py`, `engine.py`, `config.py`) and the redaction code (`security.py`) are
 mutation-tested with [mutmut](https://github.com/boxed/mutmut):
 
 ```bash
@@ -48,8 +48,9 @@ CI re-runs `suspicious` mutants (worker crashed outside the tests) once before t
 The gate fails if no mutant was checked, if any mutant is not in a final state
 (timeout, suspicious, not checked), or if the kill rate is below the minimum.
 
-Result recorded on 2026-12-22 (scope extended to `engine`, `quality`, `security` and
-`cycles`): **1419 mutants, 1416 killed, 3 survived (99.79%), none inconclusive**.
+Result recorded on 2026-12-22 (scope extended to `engine`, `quality`, `security`,
+`cycles` and `config`): **1756 mutants, 1753 killed, 3 survived (99.83%), none
+inconclusive** after the documented retry of 2 worker crashes.
 
 | Survivor | Kind |
 |---|---|

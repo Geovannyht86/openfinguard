@@ -1,4 +1,4 @@
-# Dataset format (JSON)
+# Dataset format (JSON and CSV)
 
 `openfinguard audit --input FILE` and `openfinguard validate FILE` read one JSON
 object. Every key is optional; unknown top-level keys are rejected so typos do
@@ -79,3 +79,24 @@ When a rule reaches its finding limit the audit is **incomplete** (exit 3,
 rule is listed in `truncated_rules`. The findings past the limit were never
 seen, so the report cannot say "pass" or "fail" at any `--fail-on` threshold.
 Raise the limit, or fix the reported problems, and audit again.
+
+## CSV
+
+`--input` also accepts a directory with one CSV file per collection or table:
+
+```
+exports/
+  accounts.csv   entries.csv   postings.csv   transactions.csv   # built-in collections
+  wallets.csv    wallet_movements.csv                             # anything else is a table
+```
+
+* The first line has the field names above. An empty cell means "no value".
+* UTF-8, with or without a byte order mark; separated by `,`, or by `;` as spreadsheets
+  export in many countries. Amounts still need a decimal point: `12,50` is reported as
+  unreadable, never guessed.
+* `status_history` is written as `pending>authorized>settled`.
+* A line with more or fewer values than the header stops the audit (exit 2). Repeated
+  column names do too.
+* Files that do not end in `.csv` are not read.
+
+Example: [examples/datasets/shop_csv](../examples/datasets/shop_csv).

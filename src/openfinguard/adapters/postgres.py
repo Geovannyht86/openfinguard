@@ -6,7 +6,7 @@ Security properties (each one is covered by tests against a real server):
   ``READ ONLY`` transaction) and the adapter verifies it before reading.
 * Every query is composed with :mod:`psycopg.sql` identifiers; table and column
   names also have to pass a strict identifier allow-list. Values (row limits,
-  settings) are always bound parameters. The mapping file cannot contain SQL.
+  filters, settings) are always bound parameters. The mapping file cannot contain SQL.
 * All tables are read in one ``REPEATABLE READ`` transaction, so concurrent
   writes cannot make entries and postings disagree.
 * The DSN is read from an environment variable, never from the mapping file
@@ -20,12 +20,14 @@ Use a database role that only has ``SELECT`` on the audited tables.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import itertools
 import os
 import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -45,14 +47,32 @@ class MappingError(ValueError):
     """The mapping file (or environment) is invalid. Nothing was read."""
 
 
+#: Filter keys, in the order they are reported, and how each one is shown.
+_OPERATORS = {"equals": "=", "in": "in", "from": ">=", "before": "<"}
+
+
+@dataclass(frozen=True, slots=True)
+class Filter:
+    """A condition on one column. Values are always bound parameters."""
+
+    column: str
+    operator: str  # a key of _OPERATORS
+    value: Any
+
+    def __str__(self) -> str:
+        value = [str(v) for v in self.value] if isinstance(self.value, list) else self.value
+        return f"{self.column} {_OPERATORS[self.operator]} {value}"
+
+
 @dataclass(frozen=True, slots=True)
 class Source:
-    """One table to read: ``SELECT <columns> FROM <schema>.<table>``."""
+    """One table to read: ``SELECT <columns> FROM <schema>.<table> [WHERE <filters>]``."""
 
     name: str
     table: str
     columns: Mapping[str, str]
     schema: str = "public"
+    filters: tuple[Filter, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +100,44 @@ def _positive_int(value: object, where: str, maximum: int) -> int:
     return value
 
 
+def _filters(raw: object, where: str) -> tuple[Filter, ...]:
+    if not isinstance(raw, list):
+        raise MappingError(f"{where}.filters must be a list of tables")
+    filters = []
+    for position, item in enumerate(raw, start=1):
+        at = f"{where}.filters[{position}]"
+        if not isinstance(item, Mapping):
+            raise MappingError(f"{at} must be a table")
+        column = _check_identifier(item.get("column"), f"{at}.column")
+        unknown = set(item) - {"column", *_OPERATORS}
+        if unknown or len(item) < 2:
+            raise MappingError(f"{at} needs 'column' and any of {list(_OPERATORS)}")
+        for operator in _OPERATORS:
+            if operator not in item:
+                continue
+            value = item[operator]
+            values = value if operator == "in" and isinstance(value, list) else [value]
+            # No floats: they would compare inexactly with numeric columns.
+            if (operator == "in" and not isinstance(value, list)) or not all(
+                isinstance(v, str | int | date) for v in values
+            ):
+                raise MappingError(
+                    f"{at}.{operator} must be {'a list of ' if operator == 'in' else ''}"
+                    "text, integer, boolean or date"
+                )
+            if not values:
+                raise MappingError(f"{at}.in is empty: it would read nothing")
+            if any(isinstance(v, datetime) and v.tzinfo is None for v in values):
+                raise MappingError(f"{at}.{operator} needs a time zone offset, like 'Z'")
+            filters.append(Filter(column, operator, value))
+    return tuple(filters)
+
+
 def _source(name: str, raw: object, *, builtin: bool, default_schema: str) -> Source:
     where = f"[{'collections' if builtin else 'tables'}.{name}]"
     if not isinstance(raw, Mapping):
         raise MappingError(f"{where} must be a table")
-    unknown = set(raw) - {"table", "schema", "columns"}
+    unknown = set(raw) - {"table", "schema", "columns", "filters"}
     if unknown:
         raise MappingError(f"{where}: unknown keys {sorted(unknown)}")
     table = _check_identifier(raw.get("table", name), f"{where}.table")
@@ -99,7 +152,8 @@ def _source(name: str, raw: object, *, builtin: bool, default_schema: str) -> So
         if allowed is not None and logical not in allowed:
             raise MappingError(f"{where}: unknown field {logical!r}; allowed: {sorted(allowed)}")
         clean[logical] = _check_identifier(physical, f"{where}.columns.{logical}")
-    return Source(name=name, table=table, columns=clean, schema=schema)
+    filters = _filters(raw.get("filters", []), where)
+    return Source(name=name, table=table, columns=clean, schema=schema, filters=filters)
 
 
 def parse_mapping(document: Mapping[str, Any]) -> MappingConfig:
@@ -181,7 +235,7 @@ def _import_psycopg() -> Any:
     return psycopg
 
 
-def build_select(source: Source, limit: int) -> tuple[Any, tuple[int]]:
+def build_select(source: Source, limit: int) -> tuple[Any, tuple[Any, ...]]:
     """Compose the SELECT for ``source``. Returns (composed query, parameters)."""
     from psycopg import sql  # noqa: PLC0415
 
@@ -189,10 +243,20 @@ def build_select(source: Source, limit: int) -> tuple[Any, tuple[int]]:
         sql.SQL("{} AS {}").format(sql.Identifier(physical), sql.Identifier(logical))
         for logical, physical in source.columns.items()
     )
-    query = sql.SQL("SELECT {fields} FROM {table} ORDER BY 1 LIMIT %s").format(
-        fields=fields, table=sql.Identifier(source.schema, source.table)
+    # A row without a date cannot be shown to be outside the range, so a range keeps it:
+    # skipping it silently would leave it unaudited in every period.
+    templates = {
+        "equals": sql.SQL("{} = %s"),
+        "in": sql.SQL("{} = ANY(%s)"),
+        "from": sql.SQL("({0} >= %s OR {0} IS NULL)"),
+        "before": sql.SQL("({0} < %s OR {0} IS NULL)"),
+    }
+    conditions = [templates[f.operator].format(sql.Identifier(f.column)) for f in source.filters]
+    where = sql.SQL(" WHERE ") + sql.SQL(" AND ").join(conditions) if conditions else sql.SQL("")
+    query = sql.SQL("SELECT {fields} FROM {table}{where} ORDER BY 1 LIMIT %s").format(
+        fields=fields, table=sql.Identifier(source.schema, source.table), where=where
     )
-    return query, (limit,)
+    return query, (*(f.value for f in source.filters), limit)
 
 
 class ReadOnlyPostgres:
@@ -222,7 +286,9 @@ class ReadOnlyPostgres:
             with self.conn.cursor() as cur:
                 cur.execute(
                     "SELECT set_config('default_transaction_read_only', 'on', false), "
-                    "set_config('statement_timeout', %s, false)",
+                    "set_config('statement_timeout', %s, false), "
+                    # Dates in filters mean UTC days, whatever the server default is.
+                    "set_config('TimeZone', 'UTC', false)",
                     (str(statement_timeout_ms),),
                 )
             self.conn.commit()
@@ -311,7 +377,9 @@ def load_from_postgres(
                 document[source.name] = rows
             else:
                 document["tables"][source.name] = rows
-    return parse_dataset(document, limits=limits, source=f"postgresql:{_describe(dsn)}")
+    dataset = parse_dataset(document, limits=limits, source=f"postgresql:{_describe(dsn)}")
+    filters = tuple(f"{source.name}: {f}" for source in mapping.sources for f in source.filters)
+    return dataclasses.replace(dataset, filters=filters)
 
 
 def _dsn_secrets(dsn: str) -> set[str]:

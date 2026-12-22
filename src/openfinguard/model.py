@@ -113,6 +113,8 @@ class Dataset:
     source: str = "memory"
     #: Fields present in the input that no check reads, as ``collection.field``.
     ignored_fields: tuple[str, ...] = ()
+    #: Row filters applied while reading, as text for the report.
+    filters: tuple[str, ...] = ()
 
     @classmethod
     def build(

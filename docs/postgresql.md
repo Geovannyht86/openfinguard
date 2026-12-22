@@ -41,13 +41,38 @@ Only mapped fields are read. Values are converted as in JSON input: `numeric`
 columns arrive as exact decimals; `real`/`double precision` columns are reported
 as `DQ001` findings, because binary floating point cannot hold money exactly.
 
+## Filters
+
+A source can be limited to a period, an entity or both. Conditions are structured, not SQL,
+and all of them must hold:
+
+```toml
+[collections.transactions]
+table = "payments"
+columns = { id = "payment_id", amount = "amount", currency = "ccy", status = "state", created_at = "created_at" }
+filters = [
+  { column = "created_at", from = 2026-01-01, before = 2026-02-01 },  # from <= x < before
+  { column = "company_id", in = ["CO-1", "CO-2"] },
+  { column = "is_test", equals = false },
+]
+```
+
+* `column` is a real column of the table; it does not have to be mapped.
+* Values are text, integers, booleans or dates, and always travel as bound parameters. A date
+  means midnight UTC. A date with a time needs an offset.
+* Rows where a `from`/`before` column is null **are read**: skipping them would leave them
+  unaudited in every period.
+* The report lists the filters in force. What they leave out was not audited: a refund in
+  February is not seen by an audit of January. [performance.md](performance.md) says which
+  rules lose meaning on partial data. Filter related tables consistently.
+
 ## Security model
 
 | Control | How |
 |---|---|
 | Read-only session | the connection sets `default_transaction_read_only=on`, uses `READ ONLY` transactions, and checks `SHOW transaction_read_only` before reading; if it is not `on`, nothing is read |
 | One snapshot | every table is read in the same `REPEATABLE READ` transaction, so concurrent writes cannot make entries and postings disagree |
-| No SQL injection | queries are built with `psycopg.sql.Identifier`; every table, schema and column name must also match `^[A-Za-z_][A-Za-z0-9_$]{0,62}$`; the only value (the row limit) is a bound parameter; the mapping has no free-form SQL (no `where`, no `query`) |
+| No SQL injection | queries are built with `psycopg.sql.Identifier`; every table, schema and column name must also match `^[A-Za-z_][A-Za-z0-9_$]{0,62}$`; every value (filters, row limit) is a bound parameter; the mapping has no free-form SQL (no `where`, no `query`) |
 | Credentials | the DSN comes only from the environment variable named in `dsn_env`; the mapping file rejects `dsn`, `password`, `url` and `uri` keys; passwords and tokens are redacted from every error message (a connection string that cannot be parsed is not quoted at all); the report names only the database |
 | Resource limits | server-side `statement_timeout`, per-table `max_rows` (exceeding it fails the audit), total record limit, connect timeout |
 | Safe errors | database errors are reduced to one redacted line; the CLI never prints tracebacks; database failures exit with code 3 |
@@ -63,7 +88,6 @@ GRANT SELECT ON ledger.journal_lines, ledger.journal_entries TO ofg_auditor;
 
 ## Current limitations
 
-* Each table is read in full (up to `max_rows`) into memory; there is no
-  filtering by date range yet. Audit a view if you need a subset.
+* The rows that match are held in memory (up to `max_rows` per table).
 * Only PostgreSQL is supported. Other databases can be audited by exporting to
   the JSON format.

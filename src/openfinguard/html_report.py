@@ -21,6 +21,7 @@ import html
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from openfinguard.audit import notes_of, suppression_text
 from openfinguard.engine import AuditReport, RuleRun
 from openfinguard.findings import Finding, Severity
 from openfinguard.i18n import LABELS, localize, localize_rule
@@ -116,6 +117,7 @@ code,.mono{font-family:var(--mono);font-size:.9em}
 .st-not_applicable{color:var(--muted)}
 .desc{display:block;color:var(--muted);font-size:.9rem;max-width:72ch}
 .filters{margin:0 0 16px}
+.accepted{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
 .finding{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:0 0 14px;
 padding:18px 20px}
 .finding header{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
@@ -344,13 +346,7 @@ def render_html(report: AuditReport, fail_on: Severity = Severity.LOW, *, lang: 
         (t["tool_version"], f"OpenFinGuard {_text(report.tool_version)}"),
         (t["fail_on"], f"{t[fail_on.label]} {t['and_above']}"),
     ]
-    if report.currency_exponents:
-        pairs = ", ".join(f"{k} = {v}" for k, v in sorted(report.currency_exponents.items()))
-        facts.append((t["overrides"], f"<code>{_text(pairs)}</code>"))
-    if report.ignored_fields:
-        facts.append(
-            (t["ignored_fields"], f"<code>{_text(', '.join(report.ignored_fields))}</code>")
-        )
+    facts += [(k, f"<code>{_text(v)}</code>") for k, v in notes_of(report, t)]
 
     out = [
         f'<!DOCTYPE html>\n<html lang="{lang}">\n<head>\n<meta charset="utf-8">\n'
@@ -421,6 +417,15 @@ def render_html(report: AuditReport, fail_on: Severity = Severity.LOW, *, lang: 
         out.extend(_finding(f, names, t, lang) + "\n" for f in report.findings)
     else:
         out.append(f"<p>{t['no_findings']}</p>\n")
+    if report.suppressed:
+        out.append(
+            f"<h2>{t['suppressed']} ({len(report.suppressed)})</h2>\n"
+            f"<p>{t['suppressed_help']}</p>\n"
+        )
+        for s in report.suppressed:
+            card = _finding(s.finding, names, t, lang)
+            why = f'<p class="accepted">{_text(suppression_text(s.suppression, t))}</p>'
+            out.append(card.replace("</article>", why + "</article>") + "\n")
     out.append(
         f"<h2>{t['rules']} ({len(report.runs)})</h2>\n"
         + (f"<p>{t['not_applicable']}: {t['na_help']}</p>\n" if skipped else "")
