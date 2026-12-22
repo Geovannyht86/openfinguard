@@ -22,7 +22,7 @@ Exit codes make it usable as a CI/CD gate.
 | **LedgerGuard** | `LG001`-`LG007` | entries that are not double entry, debits != credits per entry and currency, lines with both or neither side, orphan postings, excess decimal places for the currency (ISO 4217), reversals that do not mirror the original or reverse twice, ledger-level trial balance |
 | **TransactionGuard** | `TG001`-`TG006` | duplicate ids, idempotency keys reused with another payload or executed twice, dirty or colliding identifiers, missing parents, illegal state transitions, incomplete or stale transactions, refunds above the original amount |
 | **InvariantGuard** | your own + `LN`, `WL`, `AC` packs | an engine for custom invariants (`@invariant`, `RecordInvariant`), plus ready-made packs for loans, digital wallets and generic accounting (accounting equation, normal balances) |
-| **AuditGuard** | - | reports as terminal text, JSON (`openfinguard.report/v1`) and Markdown, with a dataset SHA-256 and a fingerprint per finding |
+| **AuditGuard** | - | reports as terminal text, JSON (`openfinguard.report/v2`) and Markdown, with a dataset SHA-256 and a fingerprint per finding |
 | Core | `DQ001` | records that cannot be read (e.g. `"12,50"` as an amount or a binary float) are reported, never silently dropped |
 
 Run `openfinguard rules` for the full list, or see [docs/rules.md](docs/rules.md).
@@ -76,7 +76,7 @@ See [docs/postgresql.md](docs/postgresql.md) for the mapping format and the secu
 | 0 | audit complete, no finding at or above `--fail-on` (default `low`; `info` never fails) |
 | 1 | audit complete, findings at or above `--fail-on` |
 | 2 | usage error, unreadable input or invalid configuration |
-| 3 | audit incomplete: a rule crashed or the database failed. Never treat this as a pass |
+| 3 | audit incomplete: a rule crashed, a rule hit `--max-findings-per-rule` (unseen findings may exist), or the database failed. Never treat this as a pass |
 
 ## Use it as a library
 
@@ -129,9 +129,9 @@ More: [docs/invariants.md](docs/invariants.md) and [examples/](examples/).
 * **Read-only.** The engine never writes. The PostgreSQL adapter forces a
   read-only session, verifies it, and only issues `SELECT`s composed from
   validated identifiers.
-* **No silent results.** Crashing rules make the audit *incomplete* (exit 3);
-  unreadable records are findings; row and finding limits are reported, never
-  hidden.
+* **No silent results.** Crashing rules, and rules that hit their finding
+  limit, make the audit *incomplete* (exit 3, fail-closed); unreadable records
+  are findings; a row limit stops the audit instead of truncating it.
 * **Reproducible evidence.** Each finding carries the values used to decide it
   and a stable fingerprint; each report carries the SHA-256 of the dataset.
 * **No services required.** The core has zero runtime dependencies and runs

@@ -1,4 +1,6 @@
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from openfinguard import Dataset, Engine, Finding, Limits, Rule, Severity, default_rules
 from openfinguard.engine import AuditReport
@@ -49,6 +51,52 @@ def test_cap_equal_to_count_is_not_truncation():
     report = Engine([Many()], Limits(max_findings_per_rule=10)).run(Dataset.build())
     assert len(report.findings) == 10
     assert not report.truncated
+    assert report.complete
+    assert report.incomplete_reasons == ()
+
+
+# OFG-002-01: a truncated audit is incomplete (fail-closed), whatever the threshold.
+
+
+class LowThenCritical(Rule):
+    """Visible findings are harmless; the one past the cap is critical."""
+
+    id = "T-HIDDEN"
+
+    def check(self, dataset):
+        yield self.finding("a", "m", severity=Severity.INFO)
+        yield self.finding("b", "m", severity=Severity.LOW)
+        yield self.finding("c", "m", severity=Severity.CRITICAL)
+
+
+def test_truncated_audit_is_incomplete():
+    report = Engine([Many()], Limits(max_findings_per_rule=3)).run(Dataset.build())
+    assert not report.errors
+    assert not report.complete
+    assert report.incomplete_reasons == ("findings_truncated",)
+
+
+@pytest.mark.parametrize("threshold", list(Severity))
+def test_truncation_hides_critical_finding_so_audit_cannot_pass(threshold):
+    report = Engine([LowThenCritical()], Limits(max_findings_per_rule=2)).run(Dataset.build())
+    assert [f.severity for f in report.findings] == [Severity.LOW, Severity.INFO]
+    assert report.max_severity() is Severity.LOW  # the critical one was never seen
+    assert not report.complete
+    from openfinguard.audit import status_of
+
+    assert status_of(report, threshold) == "incomplete"
+
+
+def test_errors_and_truncation_are_both_reported():
+    report = Engine([Many(), Crash()], Limits(max_findings_per_rule=1)).run(Dataset.build())
+    assert report.incomplete_reasons == ("rule_error", "findings_truncated")
+    assert [r.truncated for r in report.runs] == [True, False]
+
+
+def test_truncation_in_one_rule_makes_whole_audit_incomplete():
+    report = Engine([Quiet(), Many()], Limits(max_findings_per_rule=9)).run(Dataset.build())
+    assert [r.truncated for r in report.runs] == [False, True]
+    assert not report.complete
 
 
 def test_duplicate_and_missing_ids_rejected():
@@ -164,3 +212,44 @@ def test_dataset_tables_are_read_only():
         data.tables["t"][0]["a"] = 2  # type: ignore[index]
     with pytest.raises(TypeError):
         data.tables["u"] = ()  # type: ignore[index]
+
+
+class Endless(Rule):
+    id = "T-ENDLESS"
+
+    def check(self, dataset):
+        i = 0
+        while True:  # adversarial: a rule that never stops yielding
+            yield self.finding(f"s{i}", "m", severity=Severity.INFO)
+            i += 1
+
+
+def test_endless_rule_is_cut_at_the_cap_and_audit_is_incomplete():
+    report = Engine([Endless()], Limits(max_findings_per_rule=5)).run(Dataset.build())
+    assert len(report.findings) == 5
+    assert report.incomplete_reasons == ("findings_truncated",)
+
+
+@given(
+    severities=st.lists(st.sampled_from(list(Severity)), max_size=12),
+    cap=st.integers(min_value=1, max_value=12),
+    threshold=st.sampled_from(list(Severity)),
+)
+def test_status_is_never_pass_or_fail_when_findings_were_dropped(severities, cap, threshold):
+    from openfinguard.audit import status_of
+
+    class Mixed(Rule):
+        id = "T-MIXED"
+
+        def check(self, dataset):
+            for i, severity in enumerate(severities):
+                yield self.finding(f"s{i}", "m", severity=severity)
+
+    report = Engine([Mixed()], Limits(max_findings_per_rule=cap)).run(Dataset.build())
+    status = status_of(report, threshold)
+    if len(severities) > cap:
+        assert status == "incomplete"
+        assert len(report.findings) == cap
+    else:
+        worst = max(severities, default=None)
+        assert status == ("fail" if worst is not None and worst >= threshold else "pass")

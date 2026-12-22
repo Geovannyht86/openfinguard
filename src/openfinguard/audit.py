@@ -8,7 +8,7 @@ from typing import Any
 from openfinguard.engine import AuditReport
 from openfinguard.findings import Severity
 
-REPORT_SCHEMA = "openfinguard.report/v1"
+REPORT_SCHEMA = "openfinguard.report/v2"
 
 _COLORS = {
     Severity.CRITICAL: "\033[1;31m",
@@ -32,6 +32,8 @@ def report_to_dict(report: AuditReport, fail_on: Severity = Severity.LOW) -> dic
         "tool": {"name": "openfinguard", "version": report.tool_version},
         "generated_at": report.generated_at,
         "status": status_of(report, fail_on),
+        "complete": report.complete,
+        "incomplete_reasons": list(report.incomplete_reasons),
         "fail_on": fail_on.label,
         "dataset": {
             "source": report.dataset_source,
@@ -100,7 +102,7 @@ def render_markdown(report: AuditReport, fail_on: Severity = Severity.LOW) -> st
         )
     if data["summary"]["truncated_rules"]:
         lines.append(
-            "**Truncated** (finding limit reached; more problems exist): "
+            "**Truncated, audit incomplete** (finding limit reached; unseen findings may exist): "
             + ", ".join(data["summary"]["truncated_rules"])
             + "."
         )
@@ -161,7 +163,10 @@ def render_terminal(
     counts = ", ".join(f"{k}: {v}" for k, v in report.counts().items() if v)
     out.append(f"Findings: {len(report.findings)}" + (f" ({counts})" if counts else ""))
     if report.truncated:
-        out.append("Some rules hit the finding limit; more problems exist than shown.")
+        truncated = ", ".join(sorted(r.rule_id for r in report.runs if r.truncated))
+        out.append(
+            f"Audit incomplete: {truncated} hit the finding limit; unseen findings may exist."
+        )
     out.append(f"Result: {status.upper()} (fail on {fail_on.label} and above)")
     out.append(report.disclaimer)
     return "\n".join(out) + "\n"

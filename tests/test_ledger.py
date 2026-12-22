@@ -167,6 +167,16 @@ def test_lg005_precision_per_currency(amount, currency, bad):
     assert bool(run(MonetaryPrecisionRule(), ds)) is bad
 
 
+@pytest.mark.parametrize(
+    ("amount", "bad"),
+    [("1" * 60 + "." + "1" * 30, True), ("1" * 60 + ".12" + "0" * 28, False)],
+)
+def test_lg005_widest_valid_amount_does_not_crash(amount, bad):
+    # OFG-002-02: 90-digit coefficients used to raise decimal.Inexact.
+    ds = Dataset.build(postings=[posting("E1", "1000", debit=amount)])
+    assert bool(run(MonetaryPrecisionRule(), ds)) is bad
+
+
 def test_lg005_checks_credit_side_too():
     ds = Dataset.build(postings=[posting("E1", "1000", credit="0.001")])
     [finding] = run(MonetaryPrecisionRule(), ds)
@@ -418,3 +428,31 @@ def test_lg003_lists_every_problem_in_the_message():
     assert finding.message == (
         "Posting P1 in entry E1: negative amount; both debit and credit are non-zero."
     )
+
+
+def test_lg004_unknown_account_reports_complete_evidence():
+    ds = books(GOOD, accounts=[Account("1000", "asset")])
+    [finding] = run(OrphanPostingRule(), ds)
+    assert finding.subject == "posting:E1-2"
+    assert finding.message == (
+        "Posting E1-2 references account 4000, which is not in the chart of accounts."
+    )
+    assert finding.evidence == {
+        "posting_id": "E1-2",
+        "entry_id": "E1",
+        "missing_account": "4000",
+    }
+
+
+def test_lg007_reports_complete_evidence_for_credit_excess():
+    ds = Dataset.build(postings=[posting("E1", "4000", credit="3.25", currency="EUR")])
+    [finding] = run(TrialBalanceRule(), ds)
+    assert finding.subject == "ledger:EUR"
+    assert finding.severity is Severity.CRITICAL
+    assert finding.message == "Ledger does not balance in EUR: debits 0 vs credits 3.25."
+    assert finding.evidence == {
+        "currency": "EUR",
+        "total_debit": "0",
+        "total_credit": "3.25",
+        "difference": "-3.25",
+    }

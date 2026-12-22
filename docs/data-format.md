@@ -71,4 +71,8 @@ record limits) stop the command with exit code 2.
 | findings kept per rule | 1,000 | `--max-findings-per-rule` |
 | string field length | 512 | - |
 
-When a rule reaches its finding limit the report says so (`truncated_rules`).
+When a rule reaches its finding limit the audit is **incomplete** (exit 3,
+`status: "incomplete"`, `incomplete_reasons: ["findings_truncated"]`) and the
+rule is listed in `truncated_rules`. The findings past the limit were never
+seen, so the report cannot say "pass" or "fail" at any `--fail-on` threshold.
+Raise the limit, or fix the reported problems, and audit again.

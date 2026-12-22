@@ -240,3 +240,54 @@ def test_internal_errors_are_reported_without_traceback(monkeypatch, clean_file)
     assert code == EXIT_INCOMPLETE
     assert "abc123" not in err
     assert "internal error" in err
+
+
+# OFG-002-01: a rule that hits --max-findings-per-rule makes the audit incomplete.
+
+
+def _max_findings_per_rule(defective_file):
+    _, out, _ = cli("audit", "-i", str(defective_file), "--format", "json")
+    data = json.loads(out)
+    assert data["complete"] is True
+    return max(r["findings"] for r in data["rules"])
+
+
+@pytest.mark.parametrize("fail_on", ["info", "low", "medium", "high", "critical"])
+def test_truncated_audit_exits_incomplete_at_every_threshold(defective_file, fail_on):
+    code, out, _ = cli(
+        "audit", "-i", str(defective_file), "--format", "json",
+        "--max-findings-per-rule", "1", "--fail-on", fail_on,
+    )  # fmt: skip
+    data = json.loads(out)
+    assert code == EXIT_INCOMPLETE
+    assert data["status"] == "incomplete"
+    assert data["complete"] is False
+    assert data["incomplete_reasons"] == ["findings_truncated"]
+    assert data["summary"]["truncated_rules"]
+
+
+def test_truncated_audit_with_only_low_visible_findings_does_not_pass(defective_file):
+    # Before OFG-002 a truncated audit filtered at "critical" could exit 0.
+    code, out, _ = cli(
+        "audit", "-i", str(defective_file), "--max-findings-per-rule", "1", "--fail-on", "critical"
+    )
+    assert code == EXIT_INCOMPLETE
+    assert "Result: INCOMPLETE" in out
+    assert "Result: PASS" not in out
+
+
+def test_cap_equal_to_largest_rule_is_complete(defective_file):
+    cap = _max_findings_per_rule(defective_file)
+    code, out, _ = cli(
+        "audit", "-i", str(defective_file), "--format", "json",
+        "--max-findings-per-rule", str(cap),
+    )  # fmt: skip
+    assert code == EXIT_FINDINGS
+    assert json.loads(out)["complete"] is True
+    code, _, _ = cli("audit", "-i", str(defective_file), "--max-findings-per-rule", str(cap - 1))
+    assert code == EXIT_INCOMPLETE
+
+
+def test_clean_audit_with_tiny_cap_still_passes(clean_file):
+    code, out, _ = cli("audit", "-i", str(clean_file), "--max-findings-per-rule", "1")
+    assert code == EXIT_OK, out
